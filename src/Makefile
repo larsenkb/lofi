@@ -1,5 +1,5 @@
-MCU = attiny84a
-ARVDUDE_MCU = attiny84
+MCU = attiny804
+ARVDUDE_MCU = t804
 
 
 # Processor frequency.
@@ -26,7 +26,7 @@ OBJDIR = .
 
 
 # List C source files here. (C dependencies are automatically generated.)
-SRC = $(TARGET).c uartbb.c nrf24.c xprintf.c i2c.c
+SRC = $(TARGET).c uart.c nrf24.c xprintf.c i2c.c
 
 
 
@@ -222,11 +222,12 @@ LDFLAGS += $(PRINTF_LIB) $(SCANF_LIB) $(MATH_LIB)
 # Type: avrdude -c ?
 # to get a full listing.
 #
-AVRDUDE_PROGRAMMER = usbasp -B 10
+AVRDUDE_PROGRAMMER = serialupdi
+#AVRDUDE_PROGRAMMER = usbasp -B 10
 #AVRDUDE_PROGRAMMER = usbtiny
 
 # com1 = serial port. Use lpt1 to connect to parallel port.
-AVRDUDE_PORT = com1    # programmer connected to serial device
+AVRDUDE_PORT = /dev/ttyUSB0    # programmer connected to serial device
 
 AVRDUDE_WRITE_FLASH = -U flash:w:$(TARGET).hex
 #AVRDUDE_WRITE_EEPROM = -U eeprom:w:$(TARGET).eep
@@ -248,7 +249,7 @@ AVRDUDE_WRITE_FUSES = -U lfuse:w:0x62:m -U hfuse:w:0xD7:m
 #AVRDUDE_VERBOSE = -v -v
 
 #AVRDUDE_FLAGS = -p $(MCU) -P $(AVRDUDE_PORT) -c $(AVRDUDE_PROGRAMMER)
-AVRDUDE_FLAGS = -p $(ARVDUDE_MCU) -c $(AVRDUDE_PROGRAMMER)
+AVRDUDE_FLAGS = -p $(ARVDUDE_MCU) -P $(AVRDUDE_PORT) -c $(AVRDUDE_PROGRAMMER)
 AVRDUDE_FLAGS += $(AVRDUDE_NO_VERIFY)
 AVRDUDE_FLAGS += $(AVRDUDE_VERBOSE)
 AVRDUDE_FLAGS += $(AVRDUDE_ERASE_COUNTER)
@@ -256,15 +257,22 @@ AVRDUDE_FLAGS += $(AVRDUDE_ERASE_COUNTER)
 
 #============================================================================
 
+AVRPATH = /home/larsenkb/.arduino15/packages/arduino/tools/avr-gcc/7.3.0-atmel3.6.1-arduino7/bin
 
 # Define programs and commands.
 SHELL = sh
-CC = avr-gcc
-OBJCOPY = avr-objcopy
-OBJDUMP = avr-objdump
-SIZE = avr-size
-AR = avr-ar rcs
-NM = avr-nm
+CC = $(AVRPATH)/avr-gcc
+OBJCOPY = $(AVRPATH)/avr-objcopy
+OBJDUMP = $(AVRPATH)/avr-objdump
+SIZE = $(AVRPATH)/avr-size
+NM = $(AVRPATH)/avr-nm
+AR = $(AVRPATH)/avr-ar rcs
+#CC = avr-gcc
+#OBJCOPY = avr-objcopy
+#OBJDUMP = avr-objdump
+#SIZE = avr-size
+#AR = avr-ar rcs
+#NM = avr-nm
 AVRDUDE = avrdude
 REMOVE = rm -f
 REMOVEDIR = rm -rf
@@ -295,9 +303,9 @@ ALL_ASFLAGS = -mmcu=$(MCU) -I. -x assembler-with-cpp $(ASFLAGS)
 # Default target.
 all: lofi.hex
 
-lofi.o: lofi.c uartbb.h nrf24.h lofi.h xprintf.h i2c.h
+lofi.o: lofi.c uart.h nrf24.h lofi.h xprintf.h i2c.h
 
-uartbb.o: uartbb.c uartbb.h
+uart.o: uart.c uart.h
 
 nrf24.o: nrf24.c nrf24.h nRF24L01.h lofi.h
 
@@ -305,7 +313,7 @@ xprintf.o: xprintf.c xprintf.h
 
 i2c.o: i2c.c i2c.h
 
-tags: lofi.c uartbb.c uartbb.h nrf24.c nrf24.h nRF24L01.h xprintf.c xprintf.h lofi.h i2c.c i2c.h
+tags: lofi.c uart.c uart.h nrf24.c nrf24.h nRF24L01.h xprintf.c xprintf.h lofi.h i2c.c i2c.h
 	ctags $^
 
 
@@ -322,6 +330,7 @@ lib: $(LIBNAME)
 # Program the flash. (add -B250 at end to recover when I pgm clock to low) 
 pgm: $(TARGET).hex 
 	sudo $(AVRDUDE) $(AVRDUDE_FLAGS) $(AVRDUDE_WRITE_FLASH)
+#	pymcuprog write -d attiny804 -t uart -u /dev/ttyUSB0 -f $(TARGET).hex --erase --verify
 
 # Program the eeprom.  
 pgmeeprom: $(TARGET).eep
@@ -329,7 +338,15 @@ pgmeeprom: $(TARGET).eep
 
 # Program the fuses.  
 pgmfuses: 
-	sudo $(AVRDUDE) $(AVRDUDE_FLAGS) $(AVRDUDE_WRITE_FUSES)
+	pymcuprog write -d attiny804 -t uart -u /dev/ttyUSB0 -m fuses -o 5 -l 0xF7
+#	sudo $(AVRDUDE) $(AVRDUDE_FLAGS) $(AVRDUDE_WRITE_FUSES)
+
+readfuses:
+	pymcuprog read -d attiny804 -t uart -u /dev/ttyUSB0 -m fuses
+
+readeeprom:
+	pymcuprog read -d attiny804 -t uart -u /dev/ttyUSB0 -m eeprom
+
 
 # Start up avrdude in interactive mode.  
 dude: 
@@ -405,4 +422,4 @@ clean:
 	$(REMOVE) *~
 
 # Listing of phony targets.
-.PHONY : clean
+.PHONY : clean readfuses readeeprom

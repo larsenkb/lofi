@@ -1,6 +1,6 @@
 /*
 * ----------------------------------------------------------------------------
-* “THE COFFEEWARE LICENSE” (Revision 1):
+* THE COFFEEWARE LICENSE (Revision 1):
 * <ihsan@kehribar.me> wrote this file. As long as you retain this notice you
 * can do whatever you want with this stuff. If we meet some day, and you think
 * this stuff is worth it, you can buy me a coffee in return.
@@ -22,28 +22,37 @@
 #define LOW 0
 #define HIGH 1
 
-#undef MOSI_PIN
-#undef MISO_PIN
+//#undef MOSI_PIN
+//#undef MISO_PIN
 
-#define CE_PIN			0
-#define CSN_PIN			1
-#define SCK_PIN			4
-#define MOSI_PIN		6
-#define MISO_PIN		5
+//#define CE_PIN			6
+//#define CSN_PIN			7
+//#define SCK_PIN			3
+//#define MOSI_PIN		1
+//#define MISO_PIN		2
 
 #define CE				(1<<CE_PIN)		/* PORTA */
 #define CSN				(1<<CSN_PIN)	/* PORTA */
 #define SCK				(1<<SCK_PIN)	/* PORTA */
 #define MOSI			(1<<MOSI_PIN)	/* PORTA */
 #define MISO			(1<<MISO_PIN)	/* PORTA */
-#define ASSERT_CE()     (PORTA |= CE)
-#define DEASSERT_CE()   (PORTA &= ~CE)
-#define DEASSERT_CSN()  (PORTA |= CSN)
-#define ASSERT_CSN()    (PORTA &= ~CSN)
-#define ASSERT_SCK()	(PORTA |= SCK)
-#define DEASSERT_SCK()	(PORTA &= ~SCK)
-#define ASSERT_MOSI()	(PORTA |= MOSI)
-#define DEASSERT_MOSI()	(PORTA &= ~MOSI)
+//#define ASSERT_CE()     (PORTA |= CE)
+//#define DEASSERT_CE()   (PORTA &= ~CE)
+//#define DEASSERT_CSN()  (PORTA |= CSN)
+//#define ASSERT_CSN()    (PORTA &= ~CSN)
+//#define ASSERT_SCK()	(PORTA |= SCK)
+//#define DEASSERT_SCK()	(PORTA &= ~SCK)
+//#define ASSERT_MOSI()	(PORTA |= MOSI)
+//#define DEASSERT_MOSI()	(PORTA &= ~MOSI)
+#define ASSERT_CE()		(PORTA.OUTSET = CE)
+#define DEASSERT_CE()	(PORTA.OUTCLR = CE)
+#define DEASSERT_CSN()	(PORTA.OUTSET = CSN)
+#define ASSERT_CSN()	(PORTA.OUTCLR = CSN)
+#define ASSERT_SCK()	(PORTA.OUTSET = SCK)
+#define DEASSERT_SCK()	(PORTA.OUTCLR = SCK)
+#define ASSERT_MOSI()	(PORTA.OUTSET = MOSI)
+#define DEASSERT_MOSI()	(PORTA.OUTCLR = MOSI)
+
 
 
 #define nrf24_ADDR_LEN 5

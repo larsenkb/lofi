@@ -12,14 +12,54 @@
 
 #define EEPROM_NODEID_ADR		((uint8_t *)0)
 #define NRF24_PAYLOAD_LEN		(sizeof(sensor_t) + 1)
-#define TXBUF_SIZE				8	// must be a power of 2!!!
+///#define TXBUF_SIZE				8	// must be a power of 2!!!
 
+#define DONE_PIN	5	// PORTA
+#define DRV_PIN		4	// PORTA
+
+#define CE_PIN		6	// PORTA
+#define CSN_PIN		7	// PORTA
+#define SCK_PIN		3	// PORTA
+#define MOSI_PIN	1	// PORTA
+#define MISO_PIN	2	// PORTA
+
+#define SCL_PIN		0	// PORTB
+#define SDA_PIN		1	// PORTB
+
+#define SW_PIN		3	// PORTB
+#define LEDG_PIN	2	// PORTB
+
+// PORTA PIN5
+#define TPL_DONE_INIT() do { PORTA_DIRSET = (1<<DONE_PIN); PORTA_OUTCLR = (1<<DONE_PIN); } while(0)
+#define TPL_DONE_PULSE() do { PORTA_OUTSET = (1<<DONE_PIN); PORTA_OUTCLR = (1<<DONE_PIN); } while(0)
+// PORTA PIN4
+#define TPL_DRV_INIT() do { PORTA.DIRCLR = (1<<DRV_PIN); PORTA.PIN4CTRL = PORT_ISC_BOTHEDGES_gc; } while(0)
+#define TPL_DRV_INTERRUPT (PORTA.INTFLAGS & (1<<DRV_PIN))
+#define TPL_DRV_CLEAR_INTERRUPT (PORTA.INTFLAGS = (1<<DRV_PIN))
+#define TPL_DRV_HI() (PORTA.IN & (1<<DRV_PIN))
+
+// PORTB PIN2
+#define LEDG_INIT() do { PORTB.DIRSET = (1<<LEDG_PIN); PORTB.OUTSET = (1<<LEDG_PIN); } while(0)
+#define LEDG_DEASSERT() (PORTB.OUTSET = (1<<LEDG_PIN))
+#define LEDG_ASSERT()   (PORTB.OUTCLR = (1<<LEDG_PIN))
+
+// PORTB PIN3
+#define SW_READ() ((PORTB.IN >> SW_PIN) & 1)
+#define SW_SAFE() do { PORTB.DIRSET = (1<<SW_PIN); PORTB.OUTCLR = (1<<SW_PIN); } while(0)
+#define SW_INIT() (PORTB.DIRCLR = (1<<SW_PIN))
+#define SW_INIT_PC() do { PORTB.DIRCLR = (1<<SW_PIN); PORTB.PIN3CTRL |= PORT_ISC_BOTHEDGES_gc; } while(0)
+#define SW_INTERRUPT (PORTB.INTFLAGS & (1<<SW_PIN))
+#define SW_CLEAR_INTERRUPT_FLAG (PORTB.INTFLAGS = (1<<SW_PIN))
 
 // define macros to slow clock even more than fuse setting
 #define CLK_DIV			3
 #define CORE_FAST		CLK_DIV
 #define CORE_SLOW		(CLK_DIV + 2)	
 
+#if 1
+#define FAST_CLOCK() 
+#define SLOW_CLOCK()
+#else
 #define FAST_CLOCK() do {		\
 		uint8_t jj = SREG;		\
 		cli();					\
@@ -39,12 +79,13 @@
 		PRR &= ~(1<<PRUSI);		\
 		SREG = jj;				\
 	} while (0);
+#endif
 
 #define PWB_REV       GPIOR1
 
 // use one of the unused internal I/O registers as a 1-clock access register
 #define FLAGS        GPIOR0
-#define WD_FLAG      (1<<0)
+#define TPL_FLAG     (1<<0)
 #define SW_FLAG      (1<<1)
 #define CTR_FLAG     (1<<2)
 #define VCC_FLAG     (1<<3)
@@ -52,8 +93,8 @@
 #define ATEMP_FLAG   (1<<5)
 #define AHUMD_FLAG   (1<<6)
 
-#define VCC_MUX		0b00100001
-#define TEMP_MUX	0b10100010
+#define VCC_MUX		0
+#define TEMP_MUX	1
 
 // define message IDs
 typedef enum {
@@ -91,7 +132,7 @@ typedef struct {	// fills up bit fields LSB to MSB
 	uint8_t		sw1_rev			:1;	// LSB
 	uint8_t		sw1_pc			:1;
 	uint8_t		en_sw1			:1;
-	uint8_t		rsvd_1			:3;	// was wd_timeout - now hardcoded to max 8 sec.
+	uint8_t		rsvd_1			:3;	
 	uint8_t		spd_1M			:1;
 	uint8_t		spd_250K		:1;	// MSB
 
@@ -169,6 +210,9 @@ typedef struct {	// fills up bit fields LSB to MSB
 	// bytes 42 to 45
 	uint8_t		pxAddr[4];
 
+	// bytes 46 & 47
+	int16_t		rsvd_8;
+
 } config_t;
 
 // FORWARD DECLARATIONS ----------------------------------------
@@ -193,7 +237,7 @@ void dlyMS(uint16_t ms);
 void tpl_done_init(void);
 void tpl_drv_init(void);
 void tpl_done_pulse(void);
-void led_init(void);
+void ledg_init(void);
 void ledr_assert(void);
 void ledr_deassert(void);
 void ledg_assert(void);

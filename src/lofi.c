@@ -58,23 +58,23 @@
 
 #include <avr/io.h>
 #include <avr/sleep.h>
-#include <avr/wdt.h>
+//#include <avr/wdt.h>
 #include <avr/interrupt.h>
 #include <util/delay_basic.h>
 #include <avr/eeprom.h>
-#include <avr/cpufunc.h>
+//#include <avr/cpufunc.h>
 #include <string.h>
 
 #include "lofi.h"
 #include "nrf24.h"
 #include "i2c.h"
-#include "uartbb.h"
+#include "uart.h"
 #include "xprintf.h"
 
 #undef F_CPU
 #define F_CPU 1000000UL
 
-const uint16_t revision = 10;	// increment this for each release
+const uint16_t revision = 1;	// increment this for each release
 
 int clk_div = 3;
 int spin_cnt;
@@ -91,83 +91,44 @@ sensor_t		sens_ahumd;
 config_t		config;
 
 // these hold how many TPL5111 periods to bypass before xmitting
-uint16_t			swCnts;
-uint16_t			vccCnts;
-uint16_t			tempCnts;
-uint16_t			ctrCnts;
-uint16_t			atempCnts;
-uint16_t			ahumdCnts;
-uint16_t			atempCalibCnts;
+uint16_t		swCnts;
+uint16_t		vccCnts;
+uint16_t		tempCnts;
+uint16_t		ctrCnts;
+uint16_t		atempCnts;
+uint16_t		ahumdCnts;
+uint16_t		atempCalibCnts;
 
 #define	RF_MSGBUF_SIZE	8
-uint8_t				rfMsgBuf[RF_MSGBUF_SIZE][NRF24_PAYLOAD_LEN-1];
-uint8_t				rfMsgBufWr, rfMsgBufRd;
+uint8_t			rfMsgBuf[RF_MSGBUF_SIZE][NRF24_PAYLOAD_LEN-1];
+uint8_t			rfMsgBufWr, rfMsgBufRd;
 
-
-//****************************************************************
-// setup_watchdog - configure watchdog timeout
-//
-// 0=16ms, 1=32ms,2=64ms,3=128ms,4=250ms,5=500ms
-// 6=1 sec,7=2 sec, 8=4 sec, 9= 8sec
-void setup_watchdog(void)
-{
-    uint8_t bb;
-
-	bb = 0x21 | (1<<WDCE); // 9 ~= 8sec; hardcoded
-
-    MCUSR &= ~(1<<WDRF);
-    // start timed sequence
-    WDTCSR |= (1<<WDCE) | (1<<WDE);
-    // set new watchdog timeout value
-    WDTCSR = bb;
-    WDTCSR |= _BV(WDIE);
-}
-
-//****************************************************************
-// watchdog_isr
-//
-// This runs each time the watch dog wakes us up from sleep
-// The system wakes up when any interrupt occurs. Setting this
-// flag lets background (main loop) know that the watchdog
-// interrupt occured so that we can xmit.
-ISR(WATCHDOG_vect)
-{
-	static uint8_t wdTick = 0xF0;
-
-	if (++wdTick >= 7 ) { //config.wdCntsMax) {
-		wdTick = 0;
-		FLAGS |= WD_FLAG;
-	}
-}
 
 //****************************************************************
 // pinChange_isr
 //   for PA0..PA7
-//   DRVn -> PA2	// for version 1 & 2
-//   SW1  -> PA7	// for version 3+
-//   not enabled for PWB_REV == 0
-ISR(PCINT0_vect)
+//   DRVn -> PA4
+//ISR(PCINT0_vect)
+ISR(PORTA_PORT_vect)
 {
-	if (PWB_REV == 1 || PWB_REV == 2) {
-		FLAGS |= WD_FLAG;
-	} else { // PWB_REV 3+
-		FLAGS |= SW_FLAG;
+	if (TPL_DRV_INTERRUPT) {
+		if (TPL_DRV_HI()) {	// only care about the rising edge
+			FLAGS |= TPL_FLAG;
+		}
+		TPL_DRV_CLEAR_INTERRUPT;
 	}
 }
 
 //****************************************************************
 // pinChange_isr
 //   for PB0..PB3
-//   SW1  -> PB2	// for version 2
-//   DRVn -> PB0	// for version 3
-ISR(PCINT1_vect)
+//   SW1  -> PB3
+//ISR(PCINT1_vect)
+ISR(PORTB_PORT_vect)
 {
-	if (PWB_REV == 0) {
+	if (SW_INTERRUPT) {
 		FLAGS |= SW_FLAG;
-	} else if (PWB_REV == 1 || PWB_REV == 2) {
-		FLAGS |= SW_FLAG;
-	} else { // PWB_REV 3+
-		FLAGS |= WD_FLAG;
+		SW_CLEAR_INTERRUPT_FLAG;
 	}
 }
 
@@ -176,14 +137,14 @@ ISR(PCINT1_vect)
 //
 int main(void)
 {
-	uint8_t mcusr;
+	bool mcusr;
 
     FLAGS = 0;
 	PWB_REV = 0xff;		// until it can get properly initialized from eeprom
 
 	// read reason for reset
-	mcusr = MCUSR;
-	MCUSR = 0;		// clear all reasons for reset
+	mcusr = (RSTCTRL.RSTFR & RSTCTRL_PORF_bm) == RSTCTRL_PORF_bm;
+	RSTCTRL.RSTFR = RSTCTRL.RSTFR;
 
 	// read the config params from eeprom
 	eeprom_read_block(&config, 0, sizeof(config));
@@ -199,35 +160,33 @@ int main(void)
 	//CORE_CLK_SET(CORE_FAST);
 
 	// disable Pullups
-	MCUCR &= ~(1<<PUD);
 
 	// set unused pins to output low
 	init_unused_pins();
 
 	// turn off analog comparator
-	ACSR = 0x80;
 
 	// reduce power on TIMER1
-	PRR |= (1<<PRTIM1);
 
 	// initialze pin to reset TPL5111
 	tpl_done_init();
 
     // init LED pin as OUTPUT
 	// LED pin is a shared resource with txDbg
-	led_init();		// set as output/high even if not used
+///	ledg_init();		// set as output/high even if not used
 
 	// init hardware SPI pins for talking to radio
 	nrfInit();
-    
+   
+#if 0	
     // initialize uart if eeprom configured
+	config.en_txDbg = 1;
 	if (config.en_txDbg) {
-		uartbb_init();
-		xfunc_out = uartbb_putchar;
+		uart_init();
 	} else {
-		// disable timer0 to reduce power
-		PRR |= (1<<PRTIM0);
+		ledg_init();
 	}
+#endif
 
 	// Initialize message structs
 	msg_init(&sens_rev, SENID_REV);
@@ -242,7 +201,7 @@ int main(void)
 	tpl_drv_init();
 
 	// Delay 100ms if this is a POR; as per sec 5.6 in nrf doc
-	if (mcusr & 1) {
+	if (mcusr) {
 		dlyMS(100);
 	}
 
@@ -271,10 +230,6 @@ int main(void)
 	ahumdCnts = config.ahumdCntsMax - 1;
 	atempCalibCnts = 0;
 
-	if (PWB_REV == 0) {
-		setup_watchdog();
-	}
-
 	if (config.en_atemp  || config.en_ahumd) {
 		I2C_Init();
 		initAHT10();
@@ -288,6 +243,8 @@ int main(void)
 	spin_cnt /= (3 * 4 * 4);
 	spin_cnt += 2;
 
+///	spin_cnt *= 2; // temp test
+
 	// set sleep mode one time here
     set_sleep_mode(SLEEP_MODE_PWR_DOWN); // sleep mode is set here
 
@@ -295,15 +252,21 @@ int main(void)
     sei();
 
 	// must be called after global interrupts are enabled
-	if (config.en_txDbg) {
+    // initialize uart if eeprom configured
+	config.en_txDbg = 1;
+///	if (config.en_txDbg) {
+		uart_init();
 		printConfig();
-		_delay_loop_2(25000); // ~100ms at 1MHz F_CPU
-		// disable timer0 to reduce power
-		PRR |= (1<<PRTIM0);
-	}
+////		_delay_loop_2(25000); // ~100ms at 1MHz F_CPU
+////		uart_disable();
+///	}
 
-	// fake a watchdog/TPL interrupt
-	FLAGS = WD_FLAG;
+    // init LED pin as OUTPUT
+	// LED pin is a shared resource with txDbg
+////	ledg_init();
+
+	// fake a TPL interrupt
+	FLAGS = TPL_FLAG;
 
 	//
 	// Start of main loop
@@ -312,9 +275,17 @@ int main(void)
 		uint8_t ledStatus;
 
 		if (FLAGS == 0) {
-			// go to sleep and wait for interrupt (watchdog, tpl5111 DRVn or switch pin change)
+			// go to sleep and wait for interrupt (tpl5111 DRVn or switch pin change)
 			sleep_mode();
 		}
+
+#if 0
+		// Unfortunately the interrupt occurs on both edges
+		// We want to ignore the falling edge interrupt (DRV == LOW)
+		if (!TPL_DRV_HI()) {
+			continue;
+		}
+#endif
 
 		// initialize RF msg buf indices
 		rfMsgBufRd = 0;
@@ -322,12 +293,12 @@ int main(void)
 
 		// can only execute this code if TPL5111 DRVn asserted
 		// check to see if it is time to xmit a pkt...
-		if (FLAGS & WD_FLAG)	{
+		if (FLAGS & TPL_FLAG) {
 			tpl_done_pulse();
 			flags_update();
 			// build messages to xmit
 			msgs_build(0);
-			FLAGS &= ~WD_FLAG;
+			FLAGS &= ~TPL_FLAG;
 		} else {
 			// build sw1 msg to xmit
 			sw1_msg_build();
@@ -348,45 +319,51 @@ int main(void)
 		do {
 			volatile int i;
 			uint8_t retry;
+			bool retransmit;
+
+////			nrfFlushTx();
 
 			// clear IRQ causes
-			//nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
-
-			nrfFlushTx();
+			nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
 
 			// Automatically goes to TX mode
 			nrfFillTxFifo(&config, &rfMsgBuf[rfMsgBufRd][0], NRF24_PAYLOAD_LEN-1);        
 
 			retry = 1;
 
-			// Start the transmission
-retry_lbl:	nrfPulseCE();
+			do {
+				// Start the transmission
+				nrfPulseCE();
 
-			// spin waiting for xmit to complete with good or max retries set
-			// TBD calculate a proper wait time/count...
-			i = 0;
-			while (nrfIsSending() && (i++ < spin_cnt)) {
-				_delay_loop_1(4); // 3 * 4us * 4
-			}
+				// spin waiting for xmit to complete with good or max retries set
+				// TBD calculate a proper wait time/count...
+				i = 0;
+				while ((ledStatus = nrfIsSending()) && (i++ < spin_cnt)) {
+					_delay_loop_1(100); // 3 * 4us * 4
+				}
 
-			// clear IRQ causes
-			ledStatus = nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
+				// clear IRQ causes
+////				ledStatus = nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
 
+    xprintf("%02x\n", ledStatus);
 #if 1
-			// if we fell out of the wait loop something is wrong - retransmit
-			if (i >= spin_cnt)
-				ledStatus |= (1<<MAX_RT);
+				// if we fell out of the wait loop something is wrong - retransmit
+				if (i >= spin_cnt)
+					ledStatus |= (1<<MAX_RT);
 #endif
 #if 1
-			// we tried to xmit the maximum nbr of times to no avail - try again...
-			if (retry && (ledStatus & (1<<MAX_RT))) {
-				nrfRetransmit();
-				retry--;
-				goto retry_lbl;
-			}
+				// we tried to xmit the maximum nbr of times to no avail - try again...
+				if (retry-- && (ledStatus & (1<<MAX_RT))) {
+					nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
+					nrfRetransmit();
+					retransmit = true;
+				} else {
+					retransmit = false;
+				}
 #endif
+			} while (retransmit);
 
-			blinkLed(ledStatus);
+///			blinkLed(ledStatus);
 
 			// Bump the read index
 			rfMsgBufRd = (rfMsgBufRd + 1) & (RF_MSGBUF_SIZE - 1);
@@ -397,6 +374,7 @@ retry_lbl:	nrfPulseCE();
 				dlyMS(2);
 			}
 #endif
+//    xprintf("%02x\r\n", ledStatus);
 
 		} while (rfMsgBufRd != rfMsgBufWr);
 
@@ -404,7 +382,7 @@ retry_lbl:	nrfPulseCE();
 	
 		FAST_CLOCK();
 
-//		blinkLed(ledStatus);
+		blinkLed(ledStatus);
 
     } //endof: while (1) {
 
@@ -416,24 +394,19 @@ retry_lbl:	nrfPulseCE();
 //
 void blinkLed(uint8_t status)
 {
-	if ((PWB_REV == 0 || PWB_REV == 5) && config.en_led_nack) {
-		if (status & (1<<MAX_RT)) {
-			ledr_assert();
-			_delay_loop_1(5); // ~100us at 1MHz F_CPU
-			ledr_deassert();
-		}
-	}
+	xprintf("%02x\n", status);
+	return;
 	if (config.en_led_ack) {
 		if (status & (1<<TX_DS)) {
 			ledg_assert();
-			_delay_loop_1(5); // ~100us at 1MHz F_CPU
+			_delay_loop_1(50); // ~100us at 1MHz F_CPU
 			ledg_deassert();
 		}
 	}
 	if (config.en_led_nack) {
 		if (status & (1<<MAX_RT)) {
 			ledg_assert();
-			_delay_loop_1(5); // ~100us at 1MHz F_CPU
+			_delay_loop_1(50); // ~100us at 1MHz F_CPU
 			ledg_deassert();
 		}
 	}
@@ -514,8 +487,8 @@ void printConfig(void)
     xprintf("1C:%02X", ta[7]);
     xprintf("  1D:%02X\n", ta[8]);
 	_delay_loop_2(4000);
-	return;
 #endif
+	return;
 }
 
 
@@ -536,78 +509,24 @@ void printConfig(void)
 //
 uint16_t readVccTemp(uint8_t mux_select)
 {
-	
-	PRR &= ~(1<<PRADC);
+	uint16_t adc;
 
-	// Select ADC inputs
-	// bit    76543210 
-	// REFS = 00       = Vcc used as Vref (for Vcc measurement)
-	// MUX  =   100001 = Single ended, 1.1V (Internal Ref) as Vin
-	// REFS = 10       = 1.1V used as Vref (for Temp measurement)
-	// MUX  =   100010 = Single ended, chan 8 (internal Temp sensor) as Vin
+	VREF.CTRLA = VREF_ADC0REFSEL_1V1_gc;
+	ADC0.CTRLC = ADC_REFSEL_VDDREF_gc | ADC_PRESC_DIV256_gc; // 78kHz clock
+	if (mux_select == VCC_MUX)
+		ADC0.MUXPOS = ADC_MUXPOS_INTREF_gc;              // Measure INTREF   
+	else
+		ADC0.MUXPOS = ADC_MUXPOS_TEMPSENSE_gc;           // Measure INTREF   
+	ADC0.CTRLA = ADC_ENABLE_bm;                          // Single, 10-bit
 	
-	ADMUX = mux_select;
-	
-	// By default, the successive approximation circuitry requires an
-	// input clock frequency between 50 kHz and 200 kHz to get maximum resolution.
-				
-	// Enable ADC, set prescaller to /8 which will give a ADC clock of 1MHz/8 = 125KHz
-	
-	ADCSRA = _BV(ADEN) | _BV(ADPS1) | _BV(ADPS0);
-	
-	// After switching to internal voltage reference the ADC requires
-	// a settling time of 1ms before measurements are stable.
-	// Conversions starting before this may not be reliable. The ADC must
-	// be enabled during the settling time.
-		
-	_delay_loop_2(250); // ~1ms at 1MHz F_CPU
-				
-	// The first conversion after switching voltage source may be inaccurate,
-	// and the user is advised to discard this result.
-	// First conversion after disable/enable will be an extended conversion.
-		
-	ADCSRA |= _BV(ADSC);				// Start a conversion
-	while( ADCSRA & _BV( ADSC) ) ;		// Wait for 1st conversion...
-										//..and ignore the result
-	ADCSRA |= _BV(ADSC);				// Start a conversion
-	while( ADCSRA & _BV( ADSC) ) ;		// Wait for 2nd conversion...
-						
-		
-	// After the conversion is complete (ADIF is high), the conversion
-	// result can be found in the ADC.
-	// Result Registers (ADCL, ADCH).		
-		
-	// When an ADC conversion is complete, the result is found in these two registers.
-	// When ADCL is read, the ADC Data Register is not updated until ADCH is read.		
-	
-	// Note we could have used ADLAR left adjust mode and then only needed
-	// to read a single byte here
-		
-	uint8_t low  = ADCL;
-	uint8_t high = ADCH;
+	ADC0.COMMAND = ADC_STCONV_bm;			// Start conversion
+											//
+	while (ADC0.COMMAND & ADC_STCONV_bm) ;
 
-	uint16_t adc = (high << 8) | low;		// 0<= result <=1023
-			
-	// Compute a fixed point with 1 decimal place (i.e. 5v= 50)
-	//
-	// Vcc   =  (1.1v * 1024) / ADC
-	// Vcc10 = ((1.1v * 1024) / ADC ) * 10			->convert to 1 decimal fixed point
-	// Vcc10 = ((11   * 1024) / ADC )				->simplify to all 16-bit integer math
-				
-	// let the receiving software compute floating point value
-	// uint8_t vccx10 = (uint8_t) ( (11 * 1024) / adc); 
-	
-	// Note that the ADC will not automatically be turned off when
-	// entering other sleep modes than Idle
-	// mode and ADC Noise Reduction mode. The user is advised to write
-	// zero to ADEN before entering such
-	// sleep modes to avoid excessive power consumption.
-	
-	ADCSRA &= ~_BV( ADEN );			// Disable ADC to save power
-	PRR |= (1<<PRADC);
-	
-	return ( adc );
-	
+	adc = ADC0.RES;
+	ADC0.CTRLA = 0;                          // Disable ADC
+
+	return (adc);
 }
 
 void msg_init(sensor_t *s, int id)
@@ -833,13 +752,7 @@ void dlyMS(uint16_t ms)
 //
 void tpl_done_init(void)
 {
-	// don't do anything for PWB_REV == 0
-	if (PWB_REV == 0)
-		return;
-
-	// PB1 for PWB_REVs 1+
-	DDRB |= (1<<1);
-	PORTB &= ~(1<<1);
+	TPL_DONE_INIT();
 }
 
 //
@@ -848,13 +761,7 @@ void tpl_done_init(void)
 //
 void tpl_done_pulse(void)
 {
-	// don't do anything for PWB_REV == 0
-	if (PWB_REV == 0)
-		return;
-
-	// PB1 for PWB_REVs 1+
-	PORTB |= (1<<1);
-	PORTB &= ~(1<<1);
+	TPL_DONE_PULSE();
 }
 
 //
@@ -862,40 +769,15 @@ void tpl_done_pulse(void)
 //
 void tpl_drv_init(void)
 {
-	if (PWB_REV == 0) {
-	} else if (PWB_REV == 1 || PWB_REV == 2) {
-		DDRA &= ~(1<<2);
-		GIMSK |= (1<<4);
-		PCMSK0 |= (1<<2);
-	} else { // PWB_REV 3+
-		DDRB &= ~(1<<0);
-		GIMSK |= (1<<5);
-		PCMSK1 |= (1<<0);
-	}
+	TPL_DRV_INIT();
 }
 
 //
 // Initialize LED control pin
 //
-void led_init(void)
+void ledg_init(void)
 {
-	if (PWB_REV == 0) {
-		DDRB |= (1<<0);		// ledr
-		PORTB &= ~(1<<0);	// ledr
-		DDRB |= (1<<1);		// ledg
-		PORTB &= ~(1<<1);	// ledg
-	} else if (PWB_REV == 1 || PWB_REV == 2 || PWB_REV == 3 || PWB_REV == 4) {
-		DDRA |= (1<<3);		// ledg no ledr
-		PORTA |= (1<<3);	// ledg no ledr
-	} else if (PWB_REV == 5) {
-		DDRB |= (1<<2);		// ledg
-		PORTB |= (1<<2);	// ledg
-		DDRA |= (1<<3);		// ledr
-		PORTA |= (1<<3);	// ledr
-	} else {	// pwb_rev 6+
-		DDRB |= (1<<2);
-		PORTB |= (1<<2);
-	}
+	LEDG_INIT();
 }
 
 //
@@ -903,13 +785,7 @@ void led_init(void)
 //
 void ledg_deassert(void)
 {
-	if (PWB_REV == 0) {
-		PORTB &= ~(1<<1);
-	} else if (PWB_REV == 1 || PWB_REV == 2 || PWB_REV == 3 || PWB_REV == 4) {
-		PORTA |= (1<<3);
-	} else {
-		PORTB |= (1<<2);
-	}
+	LEDG_DEASSERT();
 }
 
 //
@@ -917,50 +793,16 @@ void ledg_deassert(void)
 //
 void ledg_assert(void)
 {
-	if (PWB_REV == 0) {
-		PORTB |= (1<<1);
-	} else if (PWB_REV == 1 || PWB_REV == 2 || PWB_REV == 3 || PWB_REV == 4) {
-		PORTA &= ~(1<<3);
-	} else {
-		PORTB &= ~(1<<2);
-	}
+	LEDG_ASSERT();
 }
 
-//
-// Turn OFF LEDR
-//
-void ledr_deassert(void)
-{
-	if ( PWB_REV == 0) {
-		PORTB &= ~(1<<0);
-	} else if (PWB_REV == 5) {
-		PORTA |= (1<<3);
-	}
-}
-
-//
-// Turn ON LEDR
-//
-void ledr_assert(void)
-{
-	if ( PWB_REV == 0) {
-		PORTB |= (1<<0);
-	} else if (PWB_REV == 5) {
-		PORTA &= ~(1<<3);
-	}
-}
 
 //
 // Read reed switch input
 //
 uint8_t read_switch(void)
 {
-	if (PWB_REV == 0 || PWB_REV == 1 || PWB_REV == 2) {
-		return ((PINB >> 2) & 1);
-	} else { // PWB_REV 3+
-		return ((PINA >> 7) & 1);
-	}
-	return 0;
+	return (SW_READ());
 }
 
 //
@@ -969,13 +811,7 @@ uint8_t read_switch(void)
 //
 void safe_switch(void)
 {
-	if (PWB_REV == 0 || PWB_REV == 1 || PWB_REV == 2) {
-		DDRB |= (1<<2);
-		PORTB &= ~(1<<2);
-	} else { // PWB_REV 3+
-		DDRA |= (1<<7);
-		PORTA &= ~(1<<7);
-	}
+	SW_SAFE();
 }
 
 //
@@ -983,11 +819,7 @@ void safe_switch(void)
 //
 void init_switch(void)
 {
-	if (PWB_REV == 0 || PWB_REV == 1 || PWB_REV == 2) {
-		DDRB &= ~(1<<2);
-	} else { // PWB_REV 3+
-		DDRA &= ~(1<<7);
-	}
+	SW_INIT();
 }
 
 //
@@ -995,16 +827,7 @@ void init_switch(void)
 //
 void init_switch_PC(void)
 {
-	if (PWB_REV == 0) {
-		GIMSK |= (1<<5);
-		PCMSK1 |= (1<<2);
-	} else if (PWB_REV == 1 || PWB_REV == 2) {
-		GIMSK |= (1<<5);
-		PCMSK1 |= (1<<2);
-	} else { // PWB_REV 3+
-		GIMSK |= (1<<4);
-		PCMSK0 |= (1<<7);
-	}
+	SW_INIT_PC();
 }
 
 //
@@ -1012,22 +835,4 @@ void init_switch_PC(void)
 //
 void init_unused_pins(void)
 {
-	if (PWB_REV == 0) {
-		DDRB |= (1<<1);
-		PORTB &= ~(1<<1);
-		DDRA |= (1<<2);
-		PORTA &= ~(1<<2);
-	} else if (PWB_REV == 1 || PWB_REV == 2) {
-		DDRB |= (1<<0);
-		PORTB &= ~(1<<0);
-		DDRA |= (1<<7);
-		PORTA &= ~(1<<7);
-	} else if ((PWB_REV == 3) || (PWB_REV == 4)) {
-		DDRB |= (1<<2);
-		PORTB &= ~(1<<2);
-		DDRA |= (1<<2);
-		PORTA &= ~(1<<2);
-	} else if (PWB_REV == 5) {
-		// all pins are used...
-	}
 }

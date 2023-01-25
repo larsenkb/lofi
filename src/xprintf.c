@@ -18,7 +18,7 @@
 
 
 void (*xfunc_out)(char);	/* Pointer to the output stream */
-static char *outptr;
+static char *outptr = (char *)0;
 
 /*----------------------------------------------*/
 /* Put a character                              */

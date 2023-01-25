@@ -1,6 +1,6 @@
 /*
 * ----------------------------------------------------------------------------
-* “THE COFFEEWARE LICENSE” (Revision 1):
+* THE COFFEEWARE LICENSE (Revision 1):
 * <ihsan@kehribar.me> wrote this file. As long as you retain this notice you
 * can do whatever you want with this stuff. If we meet some day, and you think
 * this stuff is worth it, you can buy me a coffee in return.
@@ -17,44 +17,33 @@
 #include <util/delay_basic.h>
 #include "nrf24.h"
 
+#define EN_SPI_HW	0
+
 static uint8_t nrf24_CONFIG;
 
 static uint8_t gstatus;
 
 static uint8_t (*spi_xfer)(uint8_t tx);
 
-/* software spi routine */
-uint8_t spi_transfer_USI(uint8_t tx)
+#if EN_SPI_HW
+/* use SPI HW in t804 */
+uint8_t spi_transfer_HW(uint8_t tx)
 {
-	register uint8_t i = (uint8_t)0x11;
-    register uint8_t o = (uint8_t)0x13;    
 
-	USIDR = (uint8_t)tx;
+	SPI0.DATA = tx;
 
-	USICR = i;
-	USICR = o;
-	USICR = i;
-	USICR = o;
-	USICR = i;
-	USICR = o;
-	USICR = i;
-	USICR = o;
-	USICR = i;
-	USICR = o;
-	USICR = i;
-	USICR = o;
-	USICR = i;
-	USICR = o;
-	USICR = i;
-	USICR = o;
-	return USIDR;
+	while ((SPI0.INTFLAGS & 0x80) == 0)
+		_NOP();
+	return SPI0.DATA;
 
 }
+
+#else
 
 uint8_t spi_transfer_BB(uint8_t tx)
 {
 	register uint8_t i;
-    register uint8_t rx = tx;    
+    register uint8_t rx = 0;    
 
 	//USIDR = (uint8_t)tx;
     for (i = 0x80; i; i >>= 1) {
@@ -67,7 +56,7 @@ uint8_t spi_transfer_BB(uint8_t tx)
 
 		ASSERT_SCK();
 
-		if (PINA & MISO) {
+		if (PORTA.IN & MISO) {
             rx |= i;
         }
 
@@ -76,37 +65,36 @@ uint8_t spi_transfer_BB(uint8_t tx)
     }
     return rx;
 }
+#endif
 
 void spi_init(void)
 {
-	DDRA |= CSN;		// OUTPUT
-    DDRA |= SCK;		// OUTPUT
-    DDRA |= CE;			// OUTPUT
+	PORTA.DIRSET = CSN;		// OUTPUT
+    PORTA.DIRSET = CE;		// OUTPUT
 	DEASSERT_CE();
 	DEASSERT_CSN();
+#if EN_SPI_HW
+	spi_xfer = spi_transfer_HW;
+	SPI0.CTRLB = /*SPI_BUFWR_bm |*/ SPI_SSD_bm;
+	SPI0.CTRLA = SPI_MASTER_bm | SPI_ENABLE_bm; // | (0x01<<1);
+    PORTA.DIRSET = SCK;		// OUTPUT
 	DEASSERT_SCK();
-	if (PWB_REV == 5 || PWB_REV == 6) {
-		spi_xfer = spi_transfer_USI;
-		DDRA |= (1<<5);		// OUTPUT
-		DDRA &= ~(1<<6);		// INPUT
-		USICR = 0x10;
-		DDRA &= ~(1<<2);	// IRQ
-	} else {
-		spi_xfer = spi_transfer_BB;
-		DDRA |= MOSI;		// OUTPUT
-		DDRA &= ~MISO;		// INPUT
-	}
+	PORTA.DIRSET = MOSI;	// OUTPUT
+//	PORTA.DIRCLR = MISO;	// INPUT
+#else
+	spi_xfer = spi_transfer_BB;
+    PORTA.DIRSET = SCK;		// OUTPUT
+	DEASSERT_SCK();
+	PORTA.DIRSET = MOSI;	// OUTPUT
+	PORTA.DIRCLR = MISO;	// INPUT
+#endif
 }
 
 void nrfInit(void) 
 {
     spi_init();
 
-	if (PWB_REV == 5) {
-		nrf24_CONFIG = ((1<<MASK_RX_DR) | (0<<MASK_TX_DS) | (0<<MASK_MAX_RT) | (1<<EN_CRC) | (1<<CRCO));
-	} else {
-		nrf24_CONFIG = ((1<<MASK_RX_DR) | (1<<MASK_TX_DS) | (1<<MASK_MAX_RT) | (1<<EN_CRC) | (1<<CRCO));
-	}
+	nrf24_CONFIG = ((1<<MASK_RX_DR) | (1<<MASK_TX_DS) | (1<<MASK_MAX_RT) | (1<<EN_CRC) | (1<<CRCO));
 }
 
 
@@ -284,7 +272,7 @@ void nrfPulseCE(void)
 //	_NOP();
 //	_NOP();
 //	_NOP();
-	_delay_loop_1(5);
+	_delay_loop_1(12);
 	DEASSERT_CE();
 }
 
@@ -292,13 +280,9 @@ void nrfPulseCE(void)
 // or IRQn has not been asserted, if polling
 uint8_t nrfIsSending()
 {
-	if (PWB_REV == 5) {
-		return ((1<<2) == (PINA & (1<<2)));
-	} else {
-		// read the current status
-		gstatus = nrfGetStatus();
-		return (0 == (gstatus & ((1<<TX_DS) | (1<<MAX_RT))));
-	}
+	// read the current status
+	gstatus = nrfGetStatus();
+	return (0 == (gstatus & ((1<<TX_DS) | (1<<MAX_RT))));
 }
 
 

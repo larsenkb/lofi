@@ -1,28 +1,28 @@
 #include "i2c.h"
 
 
-#define I2C_CLK 2	// PA2
-#define I2C_DAT 3	// PA3
+#define SCL 0	// PB0 pin 9
+#define SDA 1	// PB1 pin 8
 
-#define I2C_DDR		DDRA
-#define I2C_PORT	PORTA
-#define I2C_PIN		PINA
+//#define I2C_DDR		DDRA
+//#define I2C_PORT	PORTA
+//#define I2C_PIN		PINA
 
-#define SDA_HI (I2C_DDR &= ~(1 << I2C_DAT))
-#define SDA_LO (I2C_DDR |= (1 << I2C_DAT))
+#define SDA_HI (PORTB.DIRCLR = (1<<SDA)) //I2C_DDR &= ~(1 << I2C_DAT))
+#define SDA_LO (PORTB.DIRSET = (1<<SDA)) //(I2C_DDR |= (1 << I2C_DAT))
 
-#define SCL_HI (I2C_DDR &= ~(1 << I2C_CLK))
-#define SCL_LO (I2C_DDR |= (1 << I2C_CLK))
+#define SCL_HI (PORTB.DIRCLR = (1<<SCL)) //(I2C_DDR &= ~(1 << I2C_CLK))
+#define SCL_LO (PORTB.DIRSET = (1<<SCL)) //(I2C_DDR |= (1 << I2C_CLK))
 
-#define SDA_READ (I2C_PIN & (1 << I2C_DAT))
-#define SCL_READ (I2C_PIN & (1 << I2C_CLK))
+#define SDA_READ (PORTB.IN & (1<<SDA)) //(I2C_PIN & (1 << I2C_DAT))
+#define SCL_READ (PORTB.IN & (1<<SCL)) //(I2C_PIN & (1 << I2C_CLK))
 
 
 static void idly(void) { _NOP(); }
 
 void I2C_Init(void)
 {
-    I2C_PORT &= ~((1 << I2C_DAT) | (1 << I2C_CLK));
+    PORTB.OUTCLR = (1<<SDA) | (1<<SCL); //I2C_PORT &= ~((1 << I2C_DAT) | (1 << I2C_CLK));
     SCL_HI;
     SDA_HI;
     idly();
