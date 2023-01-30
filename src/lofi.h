@@ -14,20 +14,24 @@
 #define NRF24_PAYLOAD_LEN		(sizeof(sensor_t) + 1)
 ///#define TXBUF_SIZE				8	// must be a power of 2!!!
 
-#define DONE_PIN	5	// PORTA
-#define DRV_PIN		4	// PORTA
+// PORTA
+#define DONE_PIN	5
+#define DRV_PIN		4
 
-#define CE_PIN		6	// PORTA
-#define CSN_PIN		7	// PORTA
-#define SCK_PIN		3	// PORTA
-#define MOSI_PIN	1	// PORTA
-#define MISO_PIN	2	// PORTA
+// PORTA
+#define CE_PIN		6
+#define CSN_PIN		7
+#define SCK_PIN		3
+#define MOSI_PIN	1
+#define MISO_PIN	2
 
-#define SCL_PIN		0	// PORTB
-#define SDA_PIN		1	// PORTB
+// PORTB
+#define SCL_PIN		0
+#define SDA_PIN		1
 
-#define SW_PIN		3	// PORTB
-#define LEDG_PIN	2	// PORTB
+// PORTB
+#define SW_PIN		3
+#define LEDG_PIN	2
 
 // PORTA PIN5
 #define TPL_DONE_INIT() do { PORTA_DIRSET = (1<<DONE_PIN); PORTA_OUTCLR = (1<<DONE_PIN); } while(0)
@@ -202,10 +206,10 @@ typedef struct {	// fills up bit fields LSB to MSB
 	int16_t		rsvd_7;
 
 	// bytes 32 to 36
-	uint8_t		p0Addr[5];
+	uint8_t		p0Addr[5];				// p0Addr[0] is LSByte
 
 	// bytes 37 to 41
-	uint8_t		p15Addr[5];
+	uint8_t		p15Addr[5];				// p15Addr[0] is LSByte
 
 	// bytes 42 to 45
 	uint8_t		pxAddr[4];

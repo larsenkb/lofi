@@ -17,7 +17,7 @@
 #include <util/delay_basic.h>
 #include "nrf24.h"
 
-#define EN_SPI_HW	0
+#define EN_SPI_HW	1
 
 static uint8_t nrf24_CONFIG;
 
@@ -74,19 +74,19 @@ void spi_init(void)
 	DEASSERT_CE();
 	DEASSERT_CSN();
 #if EN_SPI_HW
-	spi_xfer = spi_transfer_HW;
-	SPI0.CTRLB = /*SPI_BUFWR_bm |*/ SPI_SSD_bm;
-	SPI0.CTRLA = SPI_MASTER_bm | SPI_ENABLE_bm; // | (0x01<<1);
     PORTA.DIRSET = SCK;		// OUTPUT
 	DEASSERT_SCK();
 	PORTA.DIRSET = MOSI;	// OUTPUT
-//	PORTA.DIRCLR = MISO;	// INPUT
+///	PORTA.DIRCLR = MISO;	// INPUT
+	spi_xfer = spi_transfer_HW;
+	SPI0.CTRLB = /*SPI_BUFWR_bm |*/ SPI_SSD_bm;
+	SPI0.CTRLA = SPI_MASTER_bm | SPI_ENABLE_bm; // | (0x01<<1);
 #else
-	spi_xfer = spi_transfer_BB;
     PORTA.DIRSET = SCK;		// OUTPUT
 	DEASSERT_SCK();
 	PORTA.DIRSET = MOSI;	// OUTPUT
 	PORTA.DIRCLR = MISO;	// INPUT
+	spi_xfer = spi_transfer_BB;
 #endif
 }
 
@@ -94,7 +94,8 @@ void nrfInit(void)
 {
     spi_init();
 
-	nrf24_CONFIG = ((1<<MASK_RX_DR) | (1<<MASK_TX_DS) | (1<<MASK_MAX_RT) | (1<<EN_CRC) | (1<<CRCO));
+///	nrf24_CONFIG = ((1<<MASK_RX_DR) | (1<<MASK_TX_DS) | (1<<MASK_MAX_RT) | (1<<EN_CRC) | (1<<CRCO));
+	nrf24_CONFIG = ((1<<MASK_RX_DR) | (0<<MASK_TX_DS) | (0<<MASK_MAX_RT) | (1<<EN_CRC) | (1<<CRCO));
 }
 
 
@@ -106,8 +107,9 @@ void nrfConfig(config_t *config, uint8_t pay_length)
 
 	// calculate pipe number this node is...
 	pipe = config->nodeId % 6;  // remainder 0-5
-#if 1
+
 	// initialize pipe addresses in config if not done already
+	// remember p0Addr[0] is LSByte
 	if (config->p0Addr[0] == 0xFF) {
 		config->p0Addr[0] = 0xE7;
 		config->p0Addr[1] = 0xE7;
@@ -115,6 +117,8 @@ void nrfConfig(config_t *config, uint8_t pay_length)
 		config->p0Addr[3] = 0xE7;
 		config->p0Addr[4] = 0xE7;
 	}
+
+	// remember p15Addr[0] is LSByte
 	if (config->p15Addr[0] == 0xFF) {
 		config->p15Addr[0] = 0xC2;
 		config->p15Addr[1] = 0xC2;
@@ -126,7 +130,7 @@ void nrfConfig(config_t *config, uint8_t pay_length)
 		config->pxAddr[2] = 0xC5;
 		config->pxAddr[3] = 0xC6;
 	}
-#endif
+
 	nrfWriteRegs(RX_ADDR_P1, config->p15Addr, 5); 
     nrfWriteReg(RX_ADDR_P2, config->pxAddr[0]);
     nrfWriteReg(RX_ADDR_P3, config->pxAddr[1]);
@@ -134,7 +138,7 @@ void nrfConfig(config_t *config, uint8_t pay_length)
     nrfWriteReg(RX_ADDR_P5, config->pxAddr[3]);
 
 	if (pipe > 1)
-		config->p15Addr[4] = config->pxAddr[pipe-2];
+		config->p15Addr[0] = config->pxAddr[pipe-2];
 
 	if (pipe == 0) {
 		nrfWriteRegs(TX_ADDR, config->p0Addr, 5); 
@@ -150,13 +154,13 @@ void nrfConfig(config_t *config, uint8_t pay_length)
 	// Set length of incoming payload 
     // Use static payload length ...
 	///KBL TODO: only write next reg if en_aa set???
-	nrfWriteReg(RX_PW_P0, pay_length); // Auto-ACK pipe ...
+	//nrfWriteReg(RX_PW_P0, pay_length); // Auto-ACK pipe ...
+	nrfWriteReg(RX_PW_P0, 0); // Auto-ACK pipe ...
 	nrfWriteReg(RX_PW_P1, 0); // Auto-ACK pipe ...
 	nrfWriteReg(RX_PW_P2, 0); // Auto-ACK pipe ...
 	nrfWriteReg(RX_PW_P3, 0); // Auto-ACK pipe ...
 	nrfWriteReg(RX_PW_P4, 0); // Auto-ACK pipe ...
 	nrfWriteReg(RX_PW_P5, 0); // Auto-ACK pipe ...
-//    nrfWriteReg(RX_PW_P1, 0); //pay_length); // Data payload pipe
 
     // configure RF speed and power gain
 	tval = (config->rf_gain & 0x3) << 1;
@@ -216,22 +220,38 @@ uint8_t nrfWriteReg(uint8_t reg, uint8_t value)
 	return gstatus;
 }
 
+#if 0
 // Write to a multi-byte register
+// For RF addresses, LSByte is read/written first and is lowest buf location
 uint8_t nrfWriteRegs(uint8_t reg, uint8_t *buf, uint8_t buf_length)
 {
-	int8_t i;
+	uint8_t i = 0;
 
 	ASSERT_CSN();
 	gstatus = (*spi_xfer)(W_REGISTER | (REGISTER_MASK & reg));
-	for (i=4; i >= 0; i--) 
+	while (i < buf_length)
+		(*spi_xfer)(buf[i++]);
+	DEASSERT_CSN();
+	return gstatus;
+}
+#else
+// Write to a multi-byte register
+uint8_t nrfWriteRegs(uint8_t reg, uint8_t *buf, uint8_t buf_length)
+{
+	uint8_t i;
+
+	ASSERT_CSN();
+	gstatus = (*spi_xfer)(W_REGISTER | (REGISTER_MASK & reg));
+	for (i = 0; i < buf_length; i++) 
 		(*spi_xfer)(buf[i]);
 	DEASSERT_CSN();
 	return gstatus;
 }
+#endif
 
+// Write cmd to flush transmit FIFO
 void nrfFlushTx(void)
 {
-	// Write cmd to flush transmit FIFO
 	ASSERT_CSN();
 	gstatus = (*spi_xfer)(FLUSH_TX);     
 	DEASSERT_CSN();
@@ -258,20 +278,10 @@ void nrfFillTxFifo(config_t *config, uint8_t *buf, uint8_t buf_length)
 }
 
 
+// Start the transmission
 void nrfPulseCE(void)
 {
-	// Start the transmission
 	ASSERT_CE();
-//	_NOP();
-//	_NOP();
-//	_NOP();
-//	_NOP();
-//	_NOP();
-//	_NOP();
-//	_NOP();
-//	_NOP();
-//	_NOP();
-//	_NOP();
 	_delay_loop_1(12);
 	DEASSERT_CE();
 }
@@ -319,15 +329,16 @@ uint8_t nrfReadReg(uint8_t reg)
 	return rv;
 }
 
-/* Read multiple register(s) from nrf24 */
-void nrfReadRegs(uint8_t reg, uint8_t *value, uint8_t len)
+// Read multiple register(s) from nrf24
+// Reads LSByte first into lowest buffer location
+void nrfReadRegs(uint8_t reg, uint8_t *buf, uint8_t len)
 {
 	uint8_t i;
 
 	ASSERT_CSN();
 	gstatus = (*spi_xfer)(R_REGISTER | (REGISTER_MASK & reg));
 	for (i=0; i<len; i++) {
-		value[i] = (*spi_xfer)(value[i]);
+		buf[i] = (*spi_xfer)(buf[i]);
 	}
 	DEASSERT_CSN();
 }

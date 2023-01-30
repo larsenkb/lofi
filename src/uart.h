@@ -2,7 +2,7 @@
 #define __UART_H__
 
 
-#define UART_BAUD_RATE		9600
+#define UART_BAUD_RATE		115200
 
 
 void uart_init(void);

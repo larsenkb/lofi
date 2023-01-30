@@ -23,6 +23,7 @@ static char *outptr = (char *)0;
 /*----------------------------------------------*/
 /* Put a character                              */
 /*----------------------------------------------*/
+extern void uart_putchar(char c);
 
 void xputc (char c)
 {
@@ -32,8 +33,9 @@ void xputc (char c)
 		*outptr++ = (unsigned char)c;
 		return;
 	}
-
 	if (xfunc_out) xfunc_out((unsigned char)c);
+
+////	uart_putchar(c);
 }
 
 

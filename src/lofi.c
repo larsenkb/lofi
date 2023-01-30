@@ -60,7 +60,6 @@
 #include <avr/sleep.h>
 //#include <avr/wdt.h>
 #include <avr/interrupt.h>
-#include <util/delay_basic.h>
 #include <avr/eeprom.h>
 //#include <avr/cpufunc.h>
 #include <string.h>
@@ -71,12 +70,14 @@
 #include "uart.h"
 #include "xprintf.h"
 
-#undef F_CPU
+///#undef F_CPU
 #define F_CPU 1000000UL
+#include <util/delay_basic.h>
+#include <util/delay.h>
 
 const uint16_t revision = 1;	// increment this for each release
 
-int clk_div = 3;
+int clk_div = 0;
 int spin_cnt;
 
 
@@ -175,7 +176,7 @@ int main(void)
 	// LED pin is a shared resource with txDbg
 ///	ledg_init();		// set as output/high even if not used
 
-	// init hardware SPI pins for talking to radio
+	// initialize SPI
 	nrfInit();
    
 #if 0	
@@ -243,8 +244,6 @@ int main(void)
 	spin_cnt /= (3 * 4 * 4);
 	spin_cnt += 2;
 
-///	spin_cnt *= 2; // temp test
-
 	// set sleep mode one time here
     set_sleep_mode(SLEEP_MODE_PWR_DOWN); // sleep mode is set here
 
@@ -254,16 +253,23 @@ int main(void)
 	// must be called after global interrupts are enabled
     // initialize uart if eeprom configured
 	config.en_txDbg = 1;
-///	if (config.en_txDbg) {
+	if (config.en_txDbg) {
+		int ack = config.en_led_ack;
+		int nack = config.en_led_nack;
+		config.en_led_ack = 0;
+		config.en_led_nack = 0;
 		uart_init();
 		printConfig();
-////		_delay_loop_2(25000); // ~100ms at 1MHz F_CPU
-////		uart_disable();
-///	}
+		_delay_loop_2(25000); // ~100ms at 1MHz F_CPU
+		uart_disable();
+		config.en_led_ack = ack;
+		config.en_led_nack = nack;
+		config.en_txDbg = 0;
+	}
 
     // init LED pin as OUTPUT
 	// LED pin is a shared resource with txDbg
-////	ledg_init();
+	ledg_init();
 
 	// fake a TPL interrupt
 	FLAGS = TPL_FLAG;
@@ -278,14 +284,6 @@ int main(void)
 			// go to sleep and wait for interrupt (tpl5111 DRVn or switch pin change)
 			sleep_mode();
 		}
-
-#if 0
-		// Unfortunately the interrupt occurs on both edges
-		// We want to ignore the falling edge interrupt (DRV == LOW)
-		if (!TPL_DRV_HI()) {
-			continue;
-		}
-#endif
 
 		// initialize RF msg buf indices
 		rfMsgBufRd = 0;
@@ -315,13 +313,14 @@ int main(void)
 
 		nrfPowerUpTx();
 		dlyMS(2);
+///		_delay_ms(2);
 
 		do {
 			volatile int i;
 			uint8_t retry;
 			bool retransmit;
 
-////			nrfFlushTx();
+			nrfFlushTx();
 
 			// clear IRQ causes
 			nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
@@ -337,30 +336,31 @@ int main(void)
 
 				// spin waiting for xmit to complete with good or max retries set
 				// TBD calculate a proper wait time/count...
-				i = 0;
-				while ((ledStatus = nrfIsSending()) && (i++ < spin_cnt)) {
+				i = spin_cnt*4;
+#if 1
+				do {
+					ledStatus = nrfGetStatus();
+				} while (((ledStatus & ((1<<TX_DS) | (1<<MAX_RT))) == 0) && i--);
+#else
+				while ((0 == ((ledStatus = nrfGetStatus()) & ((1<<TX_DS) | (1<<MAX_RT)))) && i--) {
+///				while ((ledStatus = nrfIsSending()) && i--) {
 					_delay_loop_1(100); // 3 * 4us * 4
 				}
-
-				// clear IRQ causes
-////				ledStatus = nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
-
-    xprintf("%02x\n", ledStatus);
-#if 1
-				// if we fell out of the wait loop something is wrong - retransmit
-				if (i >= spin_cnt)
-					ledStatus |= (1<<MAX_RT);
 #endif
-#if 1
+
+				// if we fell out of the wait loop something is wrong - retransmit
+				if (i == 0)
+					ledStatus |= (1<<MAX_RT);
+
 				// we tried to xmit the maximum nbr of times to no avail - try again...
 				if (retry-- && (ledStatus & (1<<MAX_RT))) {
+					// clear IRQ causes
 					nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
 					nrfRetransmit();
 					retransmit = true;
 				} else {
 					retransmit = false;
 				}
-#endif
 			} while (retransmit);
 
 ///			blinkLed(ledStatus);
@@ -371,10 +371,9 @@ int main(void)
 #if 1
 			// do I really need a delay here?
 			if (rfMsgBufRd != rfMsgBufWr) {
-				dlyMS(2);
+				dlyMS(1);
 			}
 #endif
-//    xprintf("%02x\r\n", ledStatus);
 
 		} while (rfMsgBufRd != rfMsgBufWr);
 
@@ -394,11 +393,10 @@ int main(void)
 //
 void blinkLed(uint8_t status)
 {
-	xprintf("%02x\n", status);
-	return;
 	if (config.en_led_ack) {
 		if (status & (1<<TX_DS)) {
 			ledg_assert();
+		dlyMS(2);
 			_delay_loop_1(50); // ~100us at 1MHz F_CPU
 			ledg_deassert();
 		}
@@ -406,6 +404,7 @@ void blinkLed(uint8_t status)
 	if (config.en_led_nack) {
 		if (status & (1<<MAX_RT)) {
 			ledg_assert();
+		dlyMS(2);
 			_delay_loop_1(50); // ~100us at 1MHz F_CPU
 			ledg_deassert();
 		}
@@ -443,29 +442,43 @@ void printConfig(void)
     xprintf(" %02X\n", ta[8]);
     xprintf("09:%02X\n", ta[9]);
 	_delay_loop_2(8000);
+#endif
+#if 1
+	int i;
+	for (i = 0; i < 5; i++)
+		xprintf("%02X", config.p0Addr[i]);
+	xprintf("\n");
+	for (i = 0; i < 5; i++)
+		xprintf("%02X", config.p15Addr[i]);
+	xprintf("\n");
+	// read TX_ADDR
+	SLOW_CLOCK();
+	nrfReadRegs(0x10, ta, 5);
+	FAST_CLOCK();
+	xprintf("TX_ADDR:   %02X%02X%02X%02X%02X\n", ta[4], ta[3], ta[2], ta[1], ta[0]);
+	_delay_loop_2(8000);
+	// read RX_ADDR_P0
 	SLOW_CLOCK();
 	nrfReadRegs(RX_ADDR_P0, ta, 5);
 	FAST_CLOCK();
-	xprintf("0A:%02X%02X%02X%02X%02X\n", ta[0], ta[1], ta[2], ta[3], ta[4]);
+	xprintf("RX_ADDR_P0:%02X%02X%02X%02X%02X\n", ta[4], ta[3], ta[2], ta[1], ta[0]);
 	_delay_loop_2(8000);
 	SLOW_CLOCK();
+	// read RX_ADDR_P1
 	nrfReadRegs(0x0b, ta, 5);
     ta[5] = nrfReadReg(0x0c);
     ta[6] = nrfReadReg(0x0d);
     ta[7] = nrfReadReg(0x0e);
     ta[8] = nrfReadReg(0x0f);
 	FAST_CLOCK();
-	xprintf("0B:%02X%02X%02X%02X%02X\n", ta[0], ta[1], ta[2], ta[3], ta[4]);
-    xprintf("  0C:%02X", ta[5]);
-    xprintf("  0D:%02X", ta[6]);
-    xprintf("  0E:%02X", ta[7]);
-    xprintf("  0F:%02X\n", ta[8]);
+	xprintf("RX_ADDR_P1:%02X%02X%02X%02X%02X", ta[4], ta[3], ta[2], ta[1], ta[0]);
+    xprintf("  _P2:%02X", ta[5]);
+    xprintf(" _P3:%02X", ta[6]);
+    xprintf(" _P4:%02X", ta[7]);
+    xprintf(" _P5:%02X\n", ta[8]);
 	_delay_loop_2(8000);
-	SLOW_CLOCK();
-	nrfReadRegs(0x10, ta, 5);
-	FAST_CLOCK();
-	xprintf("10:%02X%02X%02X%02X%02X\n", ta[0], ta[1], ta[2], ta[3], ta[4]);
-	_delay_loop_2(8000);
+#endif
+#if 0
 	SLOW_CLOCK();
     ta[0] = nrfReadReg(0x11);
     ta[1] = nrfReadReg(0x12);
@@ -739,7 +752,7 @@ void msgs_build(int pc_triggered)
 //
 void dlyMS(uint16_t ms)
 {
-	uint16_t val = 2000>>clk_div;
+	uint16_t val = 850>>clk_div;
 //	val -= ms;
 	while(ms--) {
 		_delay_loop_2(val);
@@ -777,7 +790,9 @@ void tpl_drv_init(void)
 //
 void ledg_init(void)
 {
-	LEDG_INIT();
+	if (config.en_led_ack || config.en_led_nack) {
+		LEDG_INIT();
+	}
 }
 
 //
@@ -795,7 +810,6 @@ void ledg_assert(void)
 {
 	LEDG_ASSERT();
 }
-
 
 //
 // Read reed switch input
