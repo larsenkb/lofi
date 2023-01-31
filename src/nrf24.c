@@ -26,7 +26,6 @@ static uint8_t gstatus;
 static uint8_t (*spi_xfer)(uint8_t tx);
 
 #if EN_SPI_HW
-/* use SPI HW in t804 */
 uint8_t spi_transfer_HW(uint8_t tx)
 {
 
@@ -90,12 +89,15 @@ void spi_init(void)
 #endif
 }
 
-void nrfInit(void) 
+void nrfInit(config_t *config) 
 {
     spi_init();
 
-///	nrf24_CONFIG = ((1<<MASK_RX_DR) | (1<<MASK_TX_DS) | (1<<MASK_MAX_RT) | (1<<EN_CRC) | (1<<CRCO));
-	nrf24_CONFIG = ((1<<MASK_RX_DR) | (0<<MASK_TX_DS) | (0<<MASK_MAX_RT) | (1<<EN_CRC) | (1<<CRCO));
+	if (config->en_irq) {
+		nrf24_CONFIG = ((1<<MASK_RX_DR) | (0<<MASK_TX_DS) | (0<<MASK_MAX_RT) | (1<<EN_CRC) | (1<<CRCO));
+	} else {
+		nrf24_CONFIG = ((1<<MASK_RX_DR) | (1<<MASK_TX_DS) | (1<<MASK_MAX_RT) | (1<<EN_CRC) | (1<<CRCO));
+	}
 }
 
 
@@ -154,8 +156,7 @@ void nrfConfig(config_t *config, uint8_t pay_length)
 	// Set length of incoming payload 
     // Use static payload length ...
 	///KBL TODO: only write next reg if en_aa set???
-	//nrfWriteReg(RX_PW_P0, pay_length); // Auto-ACK pipe ...
-	nrfWriteReg(RX_PW_P0, 0); // Auto-ACK pipe ...
+	nrfWriteReg(RX_PW_P0, 0); //pay_length); // Auto-ACK pipe ...
 	nrfWriteReg(RX_PW_P1, 0); // Auto-ACK pipe ...
 	nrfWriteReg(RX_PW_P2, 0); // Auto-ACK pipe ...
 	nrfWriteReg(RX_PW_P3, 0); // Auto-ACK pipe ...
@@ -175,31 +176,14 @@ void nrfConfig(config_t *config, uint8_t pay_length)
 
     // Auto Acknowledgment
 	if (config->en_aa) {
-#if 1
-//		nrfWriteReg(EN_AA,(1<<ENAA_P0));
 		nrfWriteReg(EN_AA, 1);
-		tval = (config->nodeId & 0xF);
-		tval ^= ((config->nodeId>>4) & 0x0F);
-		if (tval == 0) tval = 5;
-		tval |= (config->setup_retr & 0xF0);
-		//nrfWriteReg(SETUP_RETR, tval);
 		nrfWriteReg(SETUP_RETR,config->setup_retr);
-#else
-		nrfWriteReg(EN_AA,(1<<ENAA_P0)|(0<<ENAA_P1)|(0<<ENAA_P2)|(0<<ENAA_P3)|(0<<ENAA_P4)|(0<<ENAA_P5));
-		tval = config->nodeId & 0x0F;
-		if (tval == 0) tval = 3;
-		tval <<= 4;
-		tval |= config->setup_retr & 0x0F;
-		//nrfWriteReg(SETUP_RETR, tval);
-		nrfWriteReg(SETUP_RETR,config->setup_retr);
-#endif
 	} else {
 		nrfWriteReg(EN_AA, 0);
 		nrfWriteReg(SETUP_RETR, 0);
 	}
 
     // Enable RX addresses
-//    nrfWriteReg(EN_RXADDR,(1<<ERX_P0)|(1<<ERX_P1)|(0<<ERX_P2)|(0<<ERX_P3)|(0<<ERX_P4)|(0<<ERX_P5));
     nrfWriteReg(EN_RXADDR, 1);
 
 	// Dynamic NO ACK feature
@@ -220,21 +204,6 @@ uint8_t nrfWriteReg(uint8_t reg, uint8_t value)
 	return gstatus;
 }
 
-#if 0
-// Write to a multi-byte register
-// For RF addresses, LSByte is read/written first and is lowest buf location
-uint8_t nrfWriteRegs(uint8_t reg, uint8_t *buf, uint8_t buf_length)
-{
-	uint8_t i = 0;
-
-	ASSERT_CSN();
-	gstatus = (*spi_xfer)(W_REGISTER | (REGISTER_MASK & reg));
-	while (i < buf_length)
-		(*spi_xfer)(buf[i++]);
-	DEASSERT_CSN();
-	return gstatus;
-}
-#else
 // Write to a multi-byte register
 uint8_t nrfWriteRegs(uint8_t reg, uint8_t *buf, uint8_t buf_length)
 {
@@ -247,7 +216,6 @@ uint8_t nrfWriteRegs(uint8_t reg, uint8_t *buf, uint8_t buf_length)
 	DEASSERT_CSN();
 	return gstatus;
 }
-#endif
 
 // Write cmd to flush transmit FIFO
 void nrfFlushTx(void)
@@ -282,7 +250,7 @@ void nrfFillTxFifo(config_t *config, uint8_t *buf, uint8_t buf_length)
 void nrfPulseCE(void)
 {
 	ASSERT_CE();
-	_delay_loop_1(12);
+	_delay_loop_1(20);
 	DEASSERT_CE();
 }
 

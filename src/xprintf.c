@@ -34,8 +34,6 @@ void xputc (char c)
 		return;
 	}
 	if (xfunc_out) xfunc_out((unsigned char)c);
-
-////	uart_putchar(c);
 }
 
 

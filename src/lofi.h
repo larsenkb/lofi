@@ -136,7 +136,8 @@ typedef struct {	// fills up bit fields LSB to MSB
 	uint8_t		sw1_rev			:1;	// LSB
 	uint8_t		sw1_pc			:1;
 	uint8_t		en_sw1			:1;
-	uint8_t		rsvd_1			:3;	
+	uint8_t		en_irq			:1;	
+	uint8_t		rsvd_1			:2;	
 	uint8_t		spd_1M			:1;
 	uint8_t		spd_250K		:1;	// MSB
 

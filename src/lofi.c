@@ -177,7 +177,7 @@ int main(void)
 ///	ledg_init();		// set as output/high even if not used
 
 	// initialize SPI
-	nrfInit();
+	nrfInit(&config);
    
 #if 0	
     // initialize uart if eeprom configured
@@ -252,7 +252,7 @@ int main(void)
 
 	// must be called after global interrupts are enabled
     // initialize uart if eeprom configured
-	config.en_txDbg = 1;
+	///config.en_txDbg = 1;
 	if (config.en_txDbg) {
 		int ack = config.en_led_ack;
 		int nack = config.en_led_nack;
@@ -312,8 +312,7 @@ int main(void)
 		SLOW_CLOCK();
 
 		nrfPowerUpTx();
-		dlyMS(2);
-///		_delay_ms(2);
+		_delay_loop_2(500);
 
 		do {
 			volatile int i;
@@ -336,9 +335,10 @@ int main(void)
 
 				// spin waiting for xmit to complete with good or max retries set
 				// TBD calculate a proper wait time/count...
-				i = spin_cnt*4;
+				i = spin_cnt;
 #if 1
 				do {
+					_delay_loop_2(70); // 3 * 4us * 4
 					ledStatus = nrfGetStatus();
 				} while (((ledStatus & ((1<<TX_DS) | (1<<MAX_RT))) == 0) && i--);
 #else
@@ -349,7 +349,7 @@ int main(void)
 #endif
 
 				// if we fell out of the wait loop something is wrong - retransmit
-				if (i == 0)
+				if (i <= 0)
 					ledStatus |= (1<<MAX_RT);
 
 				// we tried to xmit the maximum nbr of times to no avail - try again...
@@ -368,7 +368,7 @@ int main(void)
 			// Bump the read index
 			rfMsgBufRd = (rfMsgBufRd + 1) & (RF_MSGBUF_SIZE - 1);
 
-#if 1
+#if 0
 			// do I really need a delay here?
 			if (rfMsgBufRd != rfMsgBufWr) {
 				dlyMS(1);
@@ -445,11 +445,12 @@ void printConfig(void)
 #endif
 #if 1
 	int i;
+	xprintf("config.p0Addr[]:  ");
 	for (i = 0; i < 5; i++)
-		xprintf("%02X", config.p0Addr[i]);
-	xprintf("\n");
+		xprintf("%02X", config.p0Addr[4-i]);
+	xprintf("\nconfig.p15Addr[]: ");
 	for (i = 0; i < 5; i++)
-		xprintf("%02X", config.p15Addr[i]);
+		xprintf("%02X", config.p15Addr[4-i]);
 	xprintf("\n");
 	// read TX_ADDR
 	SLOW_CLOCK();
@@ -477,6 +478,9 @@ void printConfig(void)
     xprintf(" _P4:%02X", ta[7]);
     xprintf(" _P5:%02X\n", ta[8]);
 	_delay_loop_2(8000);
+    ta[1] = nrfReadReg(EN_AA);
+    ta[2] = nrfReadReg(EN_RXADDR);
+	xprintf("EN_AA: %02X   EN_RXADDR: %02X\n", ta[1], ta[2]);
 #endif
 #if 0
 	SLOW_CLOCK();

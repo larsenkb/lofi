@@ -22,28 +22,11 @@
 #define LOW 0
 #define HIGH 1
 
-//#undef MOSI_PIN
-//#undef MISO_PIN
-
-//#define CE_PIN			6
-//#define CSN_PIN			7
-//#define SCK_PIN			3
-//#define MOSI_PIN		1
-//#define MISO_PIN		2
-
 #define CE				(1<<CE_PIN)		/* PORTA */
 #define CSN				(1<<CSN_PIN)	/* PORTA */
 #define SCK				(1<<SCK_PIN)	/* PORTA */
 #define MOSI			(1<<MOSI_PIN)	/* PORTA */
 #define MISO			(1<<MISO_PIN)	/* PORTA */
-//#define ASSERT_CE()     (PORTA |= CE)
-//#define DEASSERT_CE()   (PORTA &= ~CE)
-//#define DEASSERT_CSN()  (PORTA |= CSN)
-//#define ASSERT_CSN()    (PORTA &= ~CSN)
-//#define ASSERT_SCK()	(PORTA |= SCK)
-//#define DEASSERT_SCK()	(PORTA &= ~SCK)
-//#define ASSERT_MOSI()	(PORTA |= MOSI)
-//#define DEASSERT_MOSI()	(PORTA &= ~MOSI)
 #define ASSERT_CE()		(PORTA.OUTSET = CE)
 #define DEASSERT_CE()	(PORTA.OUTCLR = CE)
 #define ASSERT_CSN()	(PORTA.OUTCLR = CSN)
@@ -54,10 +37,9 @@
 #define DEASSERT_MOSI()	(PORTA.OUTCLR = MOSI)
 
 
-
 #define nrf24_ADDR_LEN 5
 
-void    nrfInit(void);
+void    nrfInit(config_t *config);
 void    nrfConfig(config_t *config, uint8_t pay_length);
 uint8_t nrfIsSending(void);
 uint8_t nrfGetStatus(void);

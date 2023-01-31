@@ -4,10 +4,6 @@
 #define SCL 0	// PB0 pin 9
 #define SDA 1	// PB1 pin 8
 
-//#define I2C_DDR		DDRA
-//#define I2C_PORT	PORTA
-//#define I2C_PIN		PINA
-
 #define SDA_HI (PORTB.DIRCLR = (1<<SDA)) //I2C_DDR &= ~(1 << I2C_DAT))
 #define SDA_LO (PORTB.DIRSET = (1<<SDA)) //(I2C_DDR |= (1 << I2C_DAT))
 
@@ -22,7 +18,7 @@ static void idly(void) { _NOP(); }
 
 void I2C_Init(void)
 {
-    PORTB.OUTCLR = (1<<SDA) | (1<<SCL); //I2C_PORT &= ~((1 << I2C_DAT) | (1 << I2C_CLK));
+    PORTB.OUTCLR = (1<<SDA) | (1<<SCL);
     SCL_HI;
     SDA_HI;
     idly();

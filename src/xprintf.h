@@ -8,7 +8,6 @@
 #define	_CR_CRLF		1	/* 1: Convert \n ==> \r\n in the output char */
 
 
-//#define xdev_out(func) xfunc_out = (void(*)(char))(func)
 extern void (*xfunc_out)(char);
 void xputc (char c);
 void xputs (const char* str);

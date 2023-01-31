@@ -3,10 +3,6 @@
 //-------------------------------------------------------------
 // Simple uart for ATtiny804
 //
-//
-//
-//
-//
 //---------------------------------------------------------
 
 #include <avr/io.h>
@@ -19,13 +15,11 @@
 //#define USART_BAUD_RATE(BAUD_RATE) ((float)(F_CPU * 64 / (16 * (float)BAUD_RATE)) + 0.5)
 #define USART_BAUD_RATE(BAUD_RATE) (uint16_t)(((float)(F_CPU * 52.0) / (16.0 * (float)BAUD_RATE)) + 0.5)
 
-extern void (*xfunc_out)(char);	/* Pointer to the output stream */
 
 void uart_putchar(char val)
 {
 	while (!(USART0.STATUS & USART_DREIF_bm)) ;
 	USART0.TXDATAL = val;
-	while (!(USART0.STATUS & USART_DREIF_bm)) ;
 }
 
 void uart_init(void)
