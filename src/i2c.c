@@ -5,8 +5,6 @@
 
 #define AHT10_Addr  0x38
 
-static uint32_t const FREQUENCY = 400000L;  // Hardware I2C clock in Hz
-static uint32_t const T_RISE = 300L;        // Rise time
 static int I2Ccount;
 
 
@@ -14,8 +12,8 @@ void I2C_Init(void)
 {
   PORTB.DIRCLR = (1<<SCL);
   PORTB.DIRCLR = (1<<SDA);
-//  uint32_t baud = ((F_CPU/FREQUENCY) - (((F_CPU*T_RISE)/1000)/1000)/100 - 10)/2;
-  TWI0.MBAUD = (uint8_t)1;
+  TWI0.MBAUD = (uint8_t)0;
+  TWI0.CTRLA = 0x02;
   TWI0.MCTRLA = TWI_ENABLE_bm;           // Enable as master, no interrupts
   TWI0.MSTATUS = TWI_BUSSTATE_IDLE_gc;
 }
