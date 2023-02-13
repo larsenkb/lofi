@@ -56,34 +56,15 @@
 #define SW_CLEAR_INTERRUPT_FLAG (PORTB.INTFLAGS = (1<<SW_PIN))
 
 // define macros to slow clock even more than fuse setting
-#define CLK_DIV			3
-#define CORE_FAST		CLK_DIV
-#define CORE_SLOW		(CLK_DIV + 2)	
+#define FAST_CLOCK() do {       \
+		CCP = CCP_IOREG_gc;		\
+		CLKCTRL.MCLKCTRLB = (3<<1) | 1; \
+	} while (0)
 
-#if 1
-#define FAST_CLOCK() 
-#define SLOW_CLOCK()
-#else
-#define FAST_CLOCK() do {		\
-		uint8_t jj = SREG;		\
-		cli();					\
-		CLKPR = (1<<CLKPCE);	\
-		CLKPR = CORE_FAST;		\
-		clk_div = CORE_FAST;	\
-		PRR |= (1<<PRUSI);		\
-		SREG = jj;				\
-	} while (0);
-
-#define SLOW_CLOCK() do {		\
-		uint8_t jj = SREG;		\
-		cli();					\
-		CLKPR = (1<<CLKPCE);	\
-		CLKPR = CORE_SLOW;		\
-		clk_div = CORE_SLOW;	\
-		PRR &= ~(1<<PRUSI);		\
-		SREG = jj;				\
-	} while (0);
-#endif
+#define SLOW_CLOCK() do {       \
+		CCP = CCP_IOREG_gc;		\
+		CLKCTRL.MCLKCTRLB = (5<<1) | 1; \
+	} while (0)
 
 #define PWB_REV       GPIOR1
 

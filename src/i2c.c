@@ -86,7 +86,7 @@ static void readAHT10(void)
 	// loop/wait until reading done
 	uint8_t stat;
 	do {
-		_delay_loop_2(1000);
+		_delay_loop_2(500);
 		I2C_Start(0x70>>1, 1);
 		stat = I2C_Read();
 		I2C_Stop();
@@ -105,8 +105,7 @@ static void readAHT10(void)
 #if 0
 	// go into low power mode
 	_delay_loop_2(5);
-	I2C_Start();
-	I2C_Write( 0x70 );
+	I2C_Start(0x70>>1, 0);
 	I2C_Write( 0xe1 );
 	I2C_Write( 0x08 );
 	I2C_Write( 0x00 );

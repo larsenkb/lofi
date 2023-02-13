@@ -58,10 +58,8 @@
 
 #include <avr/io.h>
 #include <avr/sleep.h>
-//#include <avr/wdt.h>
 #include <avr/interrupt.h>
 #include <avr/eeprom.h>
-//#include <avr/cpufunc.h>
 #include <string.h>
 
 #include "lofi.h"
@@ -70,14 +68,13 @@
 #include "uart.h"
 #include "xprintf.h"
 
-///#undef F_CPU
+#undef F_CPU
 #define F_CPU 1000000UL
 #include <util/delay_basic.h>
 #include <util/delay.h>
 
 const uint16_t revision = 1;	// increment this for each release
 
-int clk_div = 0;
 int spin_cnt;
 
 
@@ -157,8 +154,12 @@ int main(void)
 
 	// Set Divide by 8 for 8MHz RC oscillator 
 	// to get a 1MHz F_CPU
+	CCP = CCP_IOREG_gc;
+	CLKCTRL.MCLKCTRLA = 0;
+//	CCP = CCP_IOREG_gc;
+//	CLKCTRL.MCLKCTRLB = (5<<1) | 1;
+
 	FAST_CLOCK();
-	//CORE_CLK_SET(CORE_FAST);
 
 	// disable Pullups
 
@@ -166,6 +167,7 @@ int main(void)
 	init_unused_pins();
 
 	// turn off analog comparator
+///	AC0.CTRLA = 0;
 
 	// reduce power on TIMER1
 
@@ -208,7 +210,7 @@ int main(void)
 
 	// switch to a lower clock rate while reading/writing NRF. For some
 	// reason I can't get anywhere near 10MHz SPI CLK rate.
-	SLOW_CLOCK();
+	//SLOW_CLOCK();
 
 	// Initialize radio channel and payload length
 	nrfConfig(&config, NRF24_PAYLOAD_LEN);
@@ -219,7 +221,7 @@ int main(void)
 	// Power off radio as we go into our first sleep
 	nrfPowerDown();            
 
-	FAST_CLOCK();
+	//FAST_CLOCK();
 
     // initialize msg delay counts so that first time through loop
 	// all enabled messages will be transmitted
@@ -234,6 +236,8 @@ int main(void)
 	if (config.en_atemp  || config.en_ahumd) {
 		I2C_Init();
 		initAHT10();
+	} else {
+		TWI0.MCTRLA = 0;           // Enable as master, no interrupts
 	}
 
 	// calculate nbr of cycles to wait for nrf to receive ACK
@@ -260,7 +264,7 @@ int main(void)
 		config.en_led_nack = 0;
 		uart_init();
 		printConfig();
-		_delay_loop_2(25000); // ~100ms at 1MHz F_CPU
+		dlyMS(100);
 		uart_disable();
 		config.en_led_ack = ack;
 		config.en_led_nack = nack;
@@ -280,10 +284,35 @@ int main(void)
 	while (1) {
 		uint8_t ledStatus;
 
+#if 1
+		if (FLAGS == 0) {
+			SLOW_CLOCK();
+			sleep_mode();
+///			FAST_CLOCK();
+		}
+#else
+	    set_sleep_mode(SLEEP_MODE_PWR_DOWN); // sleep mode is set here
+		cli();
 		if (FLAGS == 0) {
 			// go to sleep and wait for interrupt (tpl5111 DRVn or switch pin change)
-			sleep_mode();
+			SLOW_CLOCK();
+			_NOP();
+			_NOP();
+			_NOP();
+			_NOP();
+			sleep_enable();
+			sei();
+			sleep_cpu();
+			sleep_disable();
+///			sleep_mode();
+			_NOP();
+			_NOP();
+			_NOP();
+			_NOP();
+			FAST_CLOCK();
 		}
+		sei();
+#endif
 
 		// initialize RF msg buf indices
 		rfMsgBufRd = 0;
@@ -309,10 +338,11 @@ int main(void)
 		}
 
 		// Set Divide by 8 for 8MHz RC oscillator 
-		SLOW_CLOCK();
+		//SLOW_CLOCK();
+		FAST_CLOCK();
 
 		nrfPowerUpTx();
-		_delay_loop_2(500);
+		_delay_loop_2(50 * 1);
 
 		do {
 			volatile int i;
@@ -336,17 +366,10 @@ int main(void)
 				// spin waiting for xmit to complete with good or max retries set
 				// TBD calculate a proper wait time/count...
 				i = spin_cnt;
-#if 1
 				do {
-					_delay_loop_2(70); // 3 * 4us * 4
+					_delay_loop_2(70 * 1); // 3 * 4us * 4
 					ledStatus = nrfGetStatus();
 				} while (((ledStatus & ((1<<TX_DS) | (1<<MAX_RT))) == 0) && i--);
-#else
-				while ((0 == ((ledStatus = nrfGetStatus()) & ((1<<TX_DS) | (1<<MAX_RT)))) && i--) {
-///				while ((ledStatus = nrfIsSending()) && i--) {
-					_delay_loop_1(100); // 3 * 4us * 4
-				}
-#endif
 
 				// if we fell out of the wait loop something is wrong - retransmit
 				if (i <= 0)
@@ -363,8 +386,6 @@ int main(void)
 				}
 			} while (retransmit);
 
-///			blinkLed(ledStatus);
-
 			// Bump the read index
 			rfMsgBufRd = (rfMsgBufRd + 1) & (RF_MSGBUF_SIZE - 1);
 
@@ -379,8 +400,6 @@ int main(void)
 
 		nrfPowerDown();            
 	
-		FAST_CLOCK();
-
 		blinkLed(ledStatus);
 
     } //endof: while (1) {
@@ -395,18 +414,18 @@ void blinkLed(uint8_t status)
 {
 	if (config.en_led_ack) {
 		if (status & (1<<TX_DS)) {
-			ledg_assert();
-		dlyMS(2);
-			_delay_loop_1(50); // ~100us at 1MHz F_CPU
-			ledg_deassert();
+			LEDG_ASSERT();
+			dlyMS(2 * 1);
+//			_delay_loop_1(50); // ~100us at 1MHz F_CPU
+			LEDG_DEASSERT();
 		}
 	}
 	if (config.en_led_nack) {
 		if (status & (1<<MAX_RT)) {
-			ledg_assert();
-		dlyMS(2);
-			_delay_loop_1(50); // ~100us at 1MHz F_CPU
-			ledg_deassert();
+			LEDG_ASSERT();
+			dlyMS(2 * 1);
+//			_delay_loop_1(50); // ~100us at 1MHz F_CPU
+			LEDG_DEASSERT();
 		}
 	}
 }
@@ -443,7 +462,7 @@ void printConfig(void)
     xprintf("09:%02X\n", ta[9]);
 	_delay_loop_2(8000);
 #endif
-#if 1
+#if 0
 	int i;
 	xprintf("config.p0Addr[]:  ");
 	for (i = 0; i < 5; i++)
@@ -756,10 +775,8 @@ void msgs_build(int pc_triggered)
 //
 void dlyMS(uint16_t ms)
 {
-	uint16_t val = 850>>clk_div;
-//	val -= ms;
 	while(ms--) {
-		_delay_loop_2(val);
+		_delay_loop_2(250);
 	}
 }
 
@@ -797,22 +814,6 @@ void ledg_init(void)
 	if (config.en_led_ack || config.en_led_nack) {
 		LEDG_INIT();
 	}
-}
-
-//
-// Turn OFF LEDG
-//
-void ledg_deassert(void)
-{
-	LEDG_DEASSERT();
-}
-
-//
-// Turn ON LEDG
-//
-void ledg_assert(void)
-{
-	LEDG_ASSERT();
 }
 
 //
