@@ -79,12 +79,13 @@ void spi_init(void)
 ///	PORTA.DIRCLR = MISO;	// INPUT
 	spi_xfer = spi_transfer_HW;
 	SPI0.CTRLB = /*SPI_BUFWR_bm |*/ SPI_SSD_bm;
-	SPI0.CTRLA = SPI_MASTER_bm | SPI_ENABLE_bm; // | (0x01<<1);
+	SPI0.CTRLA = SPI_MASTER_bm | SPI_ENABLE_bm | SPI_CLK2X_bm; // | (0x01<<1);
 #else
     PORTA.DIRSET = SCK;		// OUTPUT
 	DEASSERT_SCK();
 	PORTA.DIRSET = MOSI;	// OUTPUT
 	PORTA.DIRCLR = MISO;	// INPUT
+	SPI0.CTRLA = 0;			// disable HW SPI
 	spi_xfer = spi_transfer_BB;
 #endif
 }

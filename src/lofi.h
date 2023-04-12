@@ -58,7 +58,7 @@
 // define macros to slow clock even more than fuse setting
 #define FAST_CLOCK() do {       \
 		CCP = CCP_IOREG_gc;		\
-		CLKCTRL.MCLKCTRLB = (3<<1) | 1; \
+		CLKCTRL.MCLKCTRLB = (5<<1) | 1; \
 	} while (0)
 
 #define SLOW_CLOCK() do {       \

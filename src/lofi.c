@@ -152,12 +152,24 @@ int main(void)
 	rfMsgBufRd = 0;
 	rfMsgBufWr = 0;
 
+	// disable brownout
+	CCP = CCP_IOREG_gc;
+	BOD.CTRLA = 0;
+
+	// disable watchdog
+	CCP = CCP_IOREG_gc;
+	WDT.CTRLA = 0;
+	
+	// disable Timer/Counter A
+	TCA0.SINGLE.CTRLA = 0;
+
+	// disable Timer/Counter B
+	TCB0.CTRLA = 0;
+
 	// Set Divide by 8 for 8MHz RC oscillator 
 	// to get a 1MHz F_CPU
 	CCP = CCP_IOREG_gc;
 	CLKCTRL.MCLKCTRLA = 0;
-//	CCP = CCP_IOREG_gc;
-//	CLKCTRL.MCLKCTRLB = (5<<1) | 1;
 
 	FAST_CLOCK();
 
@@ -167,9 +179,10 @@ int main(void)
 	init_unused_pins();
 
 	// turn off analog comparator
-///	AC0.CTRLA = 0;
+	AC0.CTRLA = 0;
 
-	// reduce power on TIMER1
+	// turn off RTC
+	RTC.CTRLA = 0;
 
 	// initialze pin to reset TPL5111
 	tpl_done_init();
@@ -181,15 +194,12 @@ int main(void)
 	// initialize SPI
 	nrfInit(&config);
    
-#if 0	
     // initialize uart if eeprom configured
-	config.en_txDbg = 1;
-	if (config.en_txDbg) {
-		uart_init();
-	} else {
-		ledg_init();
-	}
-#endif
+	///config.en_txDbg = 1;
+///	if (!config.en_txDbg) {
+///		USART0.CTRLB = 0;	// disable USART RX and TX
+///		ledg_init();
+///	}
 
 	// Initialize message structs
 	msg_init(&sens_rev, SENID_REV);
@@ -234,10 +244,10 @@ int main(void)
 	atempCalibCnts = 0;
 
 	if (config.en_atemp  || config.en_ahumd) {
-		I2C_Init();
+		I2C_Init();					// Enable as master, no interrupts
 		initAHT10();
 	} else {
-		TWI0.MCTRLA = 0;           // Enable as master, no interrupts
+		TWI0.MCTRLA = 0;           // Disable peripheral
 	}
 
 	// calculate nbr of cycles to wait for nrf to receive ACK
@@ -258,22 +268,21 @@ int main(void)
     // initialize uart if eeprom configured
 	///config.en_txDbg = 1;
 	if (config.en_txDbg) {
-		int ack = config.en_led_ack;
-		int nack = config.en_led_nack;
-		config.en_led_ack = 0;
-		config.en_led_nack = 0;
+///		int ack = config.en_led_ack;
+///		int nack = config.en_led_nack;
+///		config.en_led_ack = 0;
+///		config.en_led_nack = 0;
 		uart_init();
 		printConfig();
 		dlyMS(100);
 		uart_disable();
-		config.en_led_ack = ack;
-		config.en_led_nack = nack;
+///		config.en_led_ack = ack;
+///		config.en_led_nack = nack;
 		config.en_txDbg = 0;
+	} else {
+		ledg_init();
 	}
 
-    // init LED pin as OUTPUT
-	// LED pin is a shared resource with txDbg
-	ledg_init();
 
 	// fake a TPL interrupt
 	FLAGS = TPL_FLAG;
@@ -304,7 +313,7 @@ int main(void)
 			sei();
 			sleep_cpu();
 			sleep_disable();
-///			sleep_mode();
+			sleep_mode();
 			_NOP();
 			_NOP();
 			_NOP();
@@ -389,7 +398,7 @@ int main(void)
 			// Bump the read index
 			rfMsgBufRd = (rfMsgBufRd + 1) & (RF_MSGBUF_SIZE - 1);
 
-#if 0
+#if 1
 			// do I really need a delay here?
 			if (rfMsgBufRd != rfMsgBufWr) {
 				dlyMS(1);
@@ -811,9 +820,9 @@ void tpl_drv_init(void)
 //
 void ledg_init(void)
 {
-	if (config.en_led_ack || config.en_led_nack) {
+///	if (config.en_led_ack || config.en_led_nack) {
 		LEDG_INIT();
-	}
+///	}
 }
 
 //
