@@ -223,6 +223,10 @@ LDFLAGS += $(PRINTF_LIB) $(SCANF_LIB) $(MATH_LIB)
 # Type: avrdude -c ?
 # to get a full listing.
 #
+AVRDUDE_PATH = /home/kent/.platformio/packages/tool-avrdude
+AVRDUDE_CONFIG_PATH = /home/kent/.platformio/packages/tool-avrdude/avrdude.conf
+
+AVRDUDE = $(AVRDUDE_PATH)/avrdude
 AVRDUDE_PROGRAMMER = serialupdi
 #AVRDUDE_PROGRAMMER = usbasp -B 10
 #AVRDUDE_PROGRAMMER = usbtiny
@@ -250,7 +254,8 @@ AVRDUDE_WRITE_FUSES = -U lfuse:w:0x62:m -U hfuse:w:0xD7:m
 #AVRDUDE_VERBOSE = -v -v
 
 #AVRDUDE_FLAGS = -p $(MCU) -P $(AVRDUDE_PORT) -c $(AVRDUDE_PROGRAMMER)
-AVRDUDE_FLAGS = -p $(ARVDUDE_MCU) -P $(AVRDUDE_PORT) -c $(AVRDUDE_PROGRAMMER)
+AVRDUDE_FLAGS = -C $(AVRDUDE_CONFIG_PATH)
+AVRDUDE_FLAGS += -p $(ARVDUDE_MCU) -P $(AVRDUDE_PORT) -c $(AVRDUDE_PROGRAMMER)
 AVRDUDE_FLAGS += $(AVRDUDE_NO_VERIFY)
 AVRDUDE_FLAGS += $(AVRDUDE_VERBOSE)
 AVRDUDE_FLAGS += $(AVRDUDE_ERASE_COUNTER)
@@ -258,7 +263,7 @@ AVRDUDE_FLAGS += $(AVRDUDE_ERASE_COUNTER)
 
 #============================================================================
 
-AVRPATH = /home/larsenkb/.arduino15/packages/arduino/tools/avr-gcc/7.3.0-atmel3.6.1-arduino7/bin
+AVRPATH = /home/kent/.arduino15/packages/arduino/tools/avr-gcc/7.3.0-atmel3.6.1-arduino7/bin
 #AVRPATH = /usr/bin
 
 # Define programs and commands.
@@ -275,7 +280,6 @@ AR = $(AVRPATH)/avr-ar rcs
 #SIZE = avr-size
 #AR = avr-ar rcs
 #NM = avr-nm
-AVRDUDE = avrdude
 REMOVE = rm -f
 REMOVEDIR = rm -rf
 COPY = cp
@@ -340,19 +344,19 @@ pgmeeprom: $(TARGET).eep
 
 # Program the fuses.  
 pgmfuses: 
-	pymcuprog write -d attiny804 -t uart -u /dev/ttyUSB0 -m fuses -o 5 -l 0xF7
+	pymcuprog write -d attiny804 -t uart -u $(AVRDUDE_PORT) -m fuses -o 5 -l 0xF7
 #	sudo $(AVRDUDE) $(AVRDUDE_FLAGS) $(AVRDUDE_WRITE_FUSES)
 
 readfuses:
-	pymcuprog read -d attiny804 -t uart -u /dev/ttyUSB0 -m fuses
+	pymcuprog read -d attiny804 -t uart -u $(AVRDUDE_PORT) -m fuses
 
 readeeprom:
-	pymcuprog read -d attiny804 -t uart -u /dev/ttyUSB0 -m eeprom
+	pymcuprog read -d attiny804 -t uart -u $(AVRDUDE_PORT) -m eeprom
 
 
 # Start up avrdude in interactive mode.  
 dude: 
-	sudo $(AVRDUDE) $(AVRDUDE_FLAGS) -t
+	$(AVRDUDE) $(AVRDUDE_FLAGS) -t
 
 
 # Create final output files (.hex, .eep) from ELF output file.
