@@ -236,7 +236,17 @@ AVRDUDE_PORT = /dev/ttyUSB0    # programmer connected to serial device
 
 AVRDUDE_WRITE_FLASH = -U flash:w:$(TARGET).hex
 #AVRDUDE_WRITE_EEPROM = -U eeprom:w:$(TARGET).eep
-AVRDUDE_WRITE_FUSES = -U lfuse:w:0x62:m -U hfuse:w:0xD7:m
+# assumed fuseN values:
+# fuse0: 0x00
+# fuse1: 0x00
+# fuse2: 0x7D
+# fuse3: 0xFF
+# fuse4: 0x00
+# fuse5: 0xF7
+# fuse6: 0xF3      for 16/16 = 1000000MHz
+# fuse7: 0x00
+# fuse8: 0x00
+AVRDUDE_WRITE_FUSES = -U fuse2:w:0x7d:m -U fuse6:w:0xF3:m
 
 
 # Uncomment the following if you want avrdude's erase cycle counter.
@@ -335,7 +345,7 @@ lib: $(LIBNAME)
 
 # Program the flash. (add -B250 at end to recover when I pgm clock to low) 
 pgm: $(TARGET).hex 
-	sudo $(AVRDUDE) $(AVRDUDE_FLAGS) $(AVRDUDE_WRITE_FLASH)
+	$(AVRDUDE) $(AVRDUDE_FLAGS) $(AVRDUDE_WRITE_FLASH)
 #	pymcuprog write -d attiny804 -t uart -u /dev/ttyUSB0 -f $(TARGET).hex --erase --verify
 
 # Program the eeprom.  
@@ -344,8 +354,8 @@ pgmeeprom: $(TARGET).eep
 
 # Program the fuses.  
 pgmfuses: 
-	pymcuprog write -d attiny804 -t uart -u $(AVRDUDE_PORT) -m fuses -o 5 -l 0xF7
-#	sudo $(AVRDUDE) $(AVRDUDE_FLAGS) $(AVRDUDE_WRITE_FUSES)
+#	pymcuprog write -d attiny804 -t uart -u $(AVRDUDE_PORT) -m fuses -o 5 -l 0xF7
+	sudo $(AVRDUDE) $(AVRDUDE_FLAGS) $(AVRDUDE_WRITE_FUSES)
 
 readfuses:
 	pymcuprog read -d attiny804 -t uart -u $(AVRDUDE_PORT) -m fuses

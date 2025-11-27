@@ -56,11 +56,15 @@
 //
 //---------------------------------------------------------
 
+#include <util/delay_basic.h>
+#include <util/delay.h>
 #include <avr/io.h>
 #include <avr/sleep.h>
 #include <avr/interrupt.h>
 #include <avr/eeprom.h>
 #include <string.h>
+#include <avr/cpufunc.h>
+#include <stdbool.h>
 
 #include "lofi.h"
 #include "nrf24.h"
@@ -68,10 +72,6 @@
 #include "uart.h"
 #include "xprintf.h"
 
-#undef F_CPU
-#define F_CPU 1000000UL
-#include <util/delay_basic.h>
-#include <util/delay.h>
 
 const uint16_t revision = 1;	// increment this for each release
 
@@ -166,7 +166,7 @@ int main(void)
 	// disable Timer/Counter B
 	TCB0.CTRLA = 0;
 
-	// Set Divide by 8 for 8MHz RC oscillator 
+	// Set Divide by 16 for 16MHz RC oscillator 
 	// to get a 1MHz F_CPU
 	CCP = CCP_IOREG_gc;
 	CLKCTRL.MCLKCTRLA = 0;
@@ -187,20 +187,13 @@ int main(void)
 	// initialze pin to reset TPL5111
 	tpl_done_init();
 
-    // init LED pin as OUTPUT
-	// LED pin is a shared resource with txDbg
-///	ledg_init();		// set as output/high even if not used
+    // init LEDG pin as OUTPUT
+	// LEDG pin is a shared resource with txDbg
+	ledg_init();		// set as output/high even if not used
 
 	// initialize SPI
 	nrfInit(&config);
    
-    // initialize uart if eeprom configured
-	///config.en_txDbg = 1;
-///	if (!config.en_txDbg) {
-///		USART0.CTRLB = 0;	// disable USART RX and TX
-///		ledg_init();
-///	}
-
 	// Initialize message structs
 	msg_init(&sens_rev, SENID_REV);
 	msg_init(&sens_ctr, SENID_CTR);
@@ -215,23 +208,18 @@ int main(void)
 
 	// Delay 100ms if this is a POR; as per sec 5.6 in nrf doc
 	if (mcusr) {
-		dlyMS(100);
+		_delay_ms(100);
 	}
-
-	// switch to a lower clock rate while reading/writing NRF. For some
-	// reason I can't get anywhere near 10MHz SPI CLK rate.
-	//SLOW_CLOCK();
 
 	// Initialize radio channel and payload length
 	nrfConfig(&config, NRF24_PAYLOAD_LEN);
 	nrfFlushTx();
+
 	// clear IRQ causes
 	nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
 
 	// Power off radio as we go into our first sleep
 	nrfPowerDown();            
-
-	//FAST_CLOCK();
 
     // initialize msg delay counts so that first time through loop
 	// all enabled messages will be transmitted
@@ -258,31 +246,23 @@ int main(void)
 	spin_cnt /= (3 * 4 * 4);
 	spin_cnt += 2;
 
+    // initialize uart if eeprom configured
+	if (config.en_txDbg) {
+		uart_init();
+		printConfig();
+		xprintf("BAUD:%04X\n", USART0.BAUD);
+		_delay_ms(100);
+		uart_disable();
+		config.en_txDbg = 0;
+		ledg_init();
+	}
+
+
 	// set sleep mode one time here
     set_sleep_mode(SLEEP_MODE_PWR_DOWN); // sleep mode is set here
 
 	// Enable interrupts
     sei();
-
-	// must be called after global interrupts are enabled
-    // initialize uart if eeprom configured
-	///config.en_txDbg = 1;
-	if (config.en_txDbg) {
-///		int ack = config.en_led_ack;
-///		int nack = config.en_led_nack;
-///		config.en_led_ack = 0;
-///		config.en_led_nack = 0;
-		uart_init();
-		printConfig();
-		dlyMS(100);
-		uart_disable();
-///		config.en_led_ack = ack;
-///		config.en_led_nack = nack;
-		config.en_txDbg = 0;
-	} else {
-		ledg_init();
-	}
-
 
 	// fake a TPL interrupt
 	FLAGS = TPL_FLAG;
@@ -293,35 +273,11 @@ int main(void)
 	while (1) {
 		uint8_t ledStatus;
 
-#if 1
 		if (FLAGS == 0) {
-			SLOW_CLOCK();
+//			SLOW_CLOCK();
 			sleep_mode();
-///			FAST_CLOCK();
+//			FAST_CLOCK();
 		}
-#else
-	    set_sleep_mode(SLEEP_MODE_PWR_DOWN); // sleep mode is set here
-		cli();
-		if (FLAGS == 0) {
-			// go to sleep and wait for interrupt (tpl5111 DRVn or switch pin change)
-			SLOW_CLOCK();
-			_NOP();
-			_NOP();
-			_NOP();
-			_NOP();
-			sleep_enable();
-			sei();
-			sleep_cpu();
-			sleep_disable();
-			sleep_mode();
-			_NOP();
-			_NOP();
-			_NOP();
-			_NOP();
-			FAST_CLOCK();
-		}
-		sei();
-#endif
 
 		// initialize RF msg buf indices
 		rfMsgBufRd = 0;
@@ -345,10 +301,6 @@ int main(void)
 		if (rfMsgBufRd == rfMsgBufWr) {
 			continue;
 		}
-
-		// Set Divide by 8 for 8MHz RC oscillator 
-		//SLOW_CLOCK();
-		FAST_CLOCK();
 
 		nrfPowerUpTx();
 		_delay_loop_2(50 * 1);
@@ -401,14 +353,14 @@ int main(void)
 #if 1
 			// do I really need a delay here?
 			if (rfMsgBufRd != rfMsgBufWr) {
-				dlyMS(1);
+				_delay_ms(1);
 			}
 #endif
 
 		} while (rfMsgBufRd != rfMsgBufWr);
 
 		nrfPowerDown();            
-	
+
 		blinkLed(ledStatus);
 
     } //endof: while (1) {
@@ -424,16 +376,14 @@ void blinkLed(uint8_t status)
 	if (config.en_led_ack) {
 		if (status & (1<<TX_DS)) {
 			LEDG_ASSERT();
-			dlyMS(2 * 1);
-//			_delay_loop_1(50); // ~100us at 1MHz F_CPU
+			_delay_ms(2);
 			LEDG_DEASSERT();
 		}
 	}
 	if (config.en_led_nack) {
 		if (status & (1<<MAX_RT)) {
 			LEDG_ASSERT();
-			dlyMS(2 * 1);
-//			_delay_loop_1(50); // ~100us at 1MHz F_CPU
+			_delay_ms(2);
 			LEDG_DEASSERT();
 		}
 	}
@@ -445,8 +395,6 @@ void blinkLed(uint8_t status)
 uint8_t  ta[10];
 void printConfig(void)
 {
-#if 0
-	SLOW_CLOCK();
 	ta[0] = nrfReadReg(CONFIG);
     ta[1] = nrfReadReg(EN_AA);
     ta[2] = nrfReadReg(EN_RXADDR);
@@ -457,7 +405,6 @@ void printConfig(void)
     ta[7] = nrfReadReg(STATUS);
     ta[8] = nrfReadReg(OBSERVE_TX);
     ta[9] = nrfReadReg(CD);
-	FAST_CLOCK();
     xprintf("\nnrf config:\n");
 	xprintf("00:%02x\n", ta[0]);
     xprintf(" %02x", ta[1]);
@@ -469,9 +416,8 @@ void printConfig(void)
     xprintf(" %02X", ta[7]);
     xprintf(" %02X\n", ta[8]);
     xprintf("09:%02X\n", ta[9]);
-	_delay_loop_2(8000);
-#endif
-#if 0
+//	_delay_loop_2(8000);
+
 	int i;
 	xprintf("config.p0Addr[]:  ");
 	for (i = 0; i < 5; i++)
@@ -481,37 +427,29 @@ void printConfig(void)
 		xprintf("%02X", config.p15Addr[4-i]);
 	xprintf("\n");
 	// read TX_ADDR
-	SLOW_CLOCK();
 	nrfReadRegs(0x10, ta, 5);
-	FAST_CLOCK();
 	xprintf("TX_ADDR:   %02X%02X%02X%02X%02X\n", ta[4], ta[3], ta[2], ta[1], ta[0]);
-	_delay_loop_2(8000);
+//	_delay_loop_2(8000);
 	// read RX_ADDR_P0
-	SLOW_CLOCK();
 	nrfReadRegs(RX_ADDR_P0, ta, 5);
-	FAST_CLOCK();
 	xprintf("RX_ADDR_P0:%02X%02X%02X%02X%02X\n", ta[4], ta[3], ta[2], ta[1], ta[0]);
-	_delay_loop_2(8000);
-	SLOW_CLOCK();
+//	_delay_loop_2(8000);
 	// read RX_ADDR_P1
 	nrfReadRegs(0x0b, ta, 5);
     ta[5] = nrfReadReg(0x0c);
     ta[6] = nrfReadReg(0x0d);
     ta[7] = nrfReadReg(0x0e);
     ta[8] = nrfReadReg(0x0f);
-	FAST_CLOCK();
 	xprintf("RX_ADDR_P1:%02X%02X%02X%02X%02X", ta[4], ta[3], ta[2], ta[1], ta[0]);
     xprintf("  _P2:%02X", ta[5]);
     xprintf(" _P3:%02X", ta[6]);
     xprintf(" _P4:%02X", ta[7]);
     xprintf(" _P5:%02X\n", ta[8]);
-	_delay_loop_2(8000);
+//	_delay_loop_2(8000);
     ta[1] = nrfReadReg(EN_AA);
     ta[2] = nrfReadReg(EN_RXADDR);
 	xprintf("EN_AA: %02X   EN_RXADDR: %02X\n", ta[1], ta[2]);
-#endif
-#if 0
-	SLOW_CLOCK();
+
     ta[0] = nrfReadReg(0x11);
     ta[1] = nrfReadReg(0x12);
     ta[2] = nrfReadReg(0x13);
@@ -521,7 +459,6 @@ void printConfig(void)
     ta[6] = nrfReadReg(0x17);
     ta[7] = nrfReadReg(0x1c);
     ta[8] = nrfReadReg(0x1d);
-	FAST_CLOCK();
     xprintf("11:%02X", ta[0]);
     xprintf("  12:%02X", ta[1]);
     xprintf("  13:%02X", ta[2]);
@@ -531,8 +468,7 @@ void printConfig(void)
     xprintf("  17:%02X\n", ta[6]);
     xprintf("1C:%02X", ta[7]);
     xprintf("  1D:%02X\n", ta[8]);
-	_delay_loop_2(4000);
-#endif
+//	_delay_loop_2(4000);
 	return;
 }
 
@@ -746,7 +682,7 @@ void msgs_build(int pc_triggered)
 		if (++atempCalibCnts >= config.atempCalibCntsMax) {
 			atempCalibCnts = 0;
 			initAHT10();
-			dlyMS(100);
+			_delay_ms(100);
 		}
 	}
 
@@ -780,16 +716,6 @@ void msgs_build(int pc_triggered)
 }
 
 //
-// a milli-second delay routine (spin loop)
-//
-void dlyMS(uint16_t ms)
-{
-	while(ms--) {
-		_delay_loop_2(250);
-	}
-}
-
-//
 // define TPL_DONE pin and macro; must be at least 0.1us wide
 // and rising edge must be at least 0.1us later that rising edge of DRV
 //
@@ -820,9 +746,7 @@ void tpl_drv_init(void)
 //
 void ledg_init(void)
 {
-///	if (config.en_led_ack || config.en_led_nack) {
-		LEDG_INIT();
-///	}
+	LEDG_INIT();
 }
 
 //

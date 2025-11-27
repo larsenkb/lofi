@@ -14,24 +14,24 @@
 #define NRF24_PAYLOAD_LEN		(sizeof(sensor_t) + 1)
 ///#define TXBUF_SIZE				8	// must be a power of 2!!!
 
-// PORTA
-#define DONE_PIN	5
-#define DRV_PIN		4
+// PORTA                    physical pkg pin  arduino pin#
+#define DONE_PIN	5	//		3				1
+#define DRV_PIN		4	//		2				0
 
 // PORTA
-#define CE_PIN		6
-#define CSN_PIN		7
-#define SCK_PIN		3
-#define MOSI_PIN	1
-#define MISO_PIN	2
+#define CE_PIN		6	//		4				2
+#define CSN_PIN		7	//		5				3
+#define SCK_PIN		3	//		13				10
+#define MOSI_PIN	1	//		11				8
+#define MISO_PIN	2	//		12				9
 
 // PORTB
-#define SCL_PIN		0
-#define SDA_PIN		1
+#define SCL_PIN		0	//		9				7
+#define SDA_PIN		1	//		8				6
 
 // PORTB
-#define SW_PIN		3
-#define LEDG_PIN	2
+#define SW_PIN		3	//		6				4
+#define LEDG_PIN	2	//		7				5
 
 // PORTA PIN5
 #define TPL_DONE_INIT() do { PORTA_DIRSET = (1<<DONE_PIN); PORTA_OUTCLR = (1<<DONE_PIN); } while(0)
@@ -43,7 +43,8 @@
 #define TPL_DRV_HI() (PORTA.IN & (1<<DRV_PIN))
 
 // PORTB PIN2
-#define LEDG_INIT() do { PORTB.DIRSET = (1<<LEDG_PIN); PORTB.OUTSET = (1<<LEDG_PIN); } while(0)
+//#define LEDG_INIT() do { PORTB.DIRSET = (1<<LEDG_PIN); PORTB.OUTSET = (1<<LEDG_PIN); } while(0)
+#define LEDG_INIT() do { PORTB.OUTSET = (1<<LEDG_PIN); PORTB.DIRSET = (1<<LEDG_PIN); } while(0)
 #define LEDG_DEASSERT() (PORTB.OUTSET = (1<<LEDG_PIN))
 #define LEDG_ASSERT()   (PORTB.OUTCLR = (1<<LEDG_PIN))
 
@@ -56,11 +57,13 @@
 #define SW_CLEAR_INTERRUPT_FLAG (PORTB.INTFLAGS = (1<<SW_PIN))
 
 // define macros to slow clock even more than fuse setting
+// 16MHz internal oscillator / 16 == 1MHz
 #define FAST_CLOCK() do {       \
 		CCP = CCP_IOREG_gc;		\
-		CLKCTRL.MCLKCTRLB = (5<<1) | 1; \
+		CLKCTRL.MCLKCTRLB = (3<<1) | 1; \
 	} while (0)
 
+// 16MHz internal oscillator / 64 == 250KHz
 #define SLOW_CLOCK() do {       \
 		CCP = CCP_IOREG_gc;		\
 		CLKCTRL.MCLKCTRLB = (5<<1) | 1; \
@@ -219,7 +222,6 @@ void atemp_msg_init(void);
 void ahumd_msg_init(void);
 void flags_update(void);
 void msgs_build(int pc_triggered);
-void dlyMS(uint16_t ms);
 void tpl_done_init(void);
 void tpl_drv_init(void);
 void tpl_done_pulse(void);
