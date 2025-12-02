@@ -165,11 +165,19 @@ int main(void)
 
 	// disable Timer/Counter B
 	TCB0.CTRLA = 0;
+	
+	// disable event output and use normal output for SPI and USART
+	PORTMUX.CTRLA = 0;
+	PORTMUX.CTRLB = 0;
+
+	// set voltage references to on when requested, otherwise they are off
+	VREF.CTRLB = 0;
 
 	// Set Divide by 16 for 16MHz RC oscillator 
 	// to get a 1MHz F_CPU
 	CCP = CCP_IOREG_gc;
 	CLKCTRL.MCLKCTRLA = 0;
+	CLKCTRL.OSC20MCTRLA = 0; // let osc turn off when in sleep mode.
 
 	FAST_CLOCK();
 
@@ -181,15 +189,21 @@ int main(void)
 	// turn off analog comparator
 	AC0.CTRLA = 0;
 
+	// turn off analog to digital converter
+	ADC0.CTRLA - 0;
+
 	// turn off RTC
 	RTC.CTRLA = 0;
+
+	// disable Configurable Custom Logic (CCL)
+	CCL.CTRLA = 0;
 
 	// initialze pin to reset TPL5111
 	tpl_done_init();
 
     // init LEDG pin as OUTPUT
 	// LEDG pin is a shared resource with txDbg
-	ledg_init();		// set as output/high even if not used
+//	ledg_init();		// set as output/high even if not used
 
 	// initialize SPI
 	nrfInit(&config);
@@ -251,12 +265,22 @@ int main(void)
 		uart_init();
 		printConfig();
 		xprintf("BAUD:%04X\n", USART0.BAUD);
+		xprintf("SPI0.CTRLA:%02X SPI0.CTRLB:%02X\n", SPI0.CTRLA, SPI0.CTRLB);
+		xprintf("TWI0.CTRLA:%02X\n", TWI0.CTRLA);
+		xprintf("TWI0.MCTRLA:%02X\n", TWI0.MCTRLA);
+		xprintf("TWI0.MSTATUS:%02X\n", TWI0.MSTATUS);
+		xprintf("TWI0.MBAUD:%02X\n", TWI0.MBAUD);
+		xprintf("TWI0.MADDR:%02X\n", TWI0.MADDR);
 		_delay_ms(100);
 		uart_disable();
 		config.en_txDbg = 0;
-		ledg_init();
 	}
 
+	// ensure USART0 is disabled
+	uart_disable();
+
+	// enable LED pin
+	ledg_init();
 
 	// set sleep mode one time here
     set_sleep_mode(SLEEP_MODE_PWR_DOWN); // sleep mode is set here
@@ -274,9 +298,9 @@ int main(void)
 		uint8_t ledStatus;
 
 		if (FLAGS == 0) {
-//			SLOW_CLOCK();
+			SLOW_CLOCK();
 			sleep_mode();
-//			FAST_CLOCK();
+			FAST_CLOCK();
 		}
 
 		// initialize RF msg buf indices

@@ -23,6 +23,9 @@ void uart_putchar(char val)
 
 void uart_init(void)
 {
+
+	PORTB.OUTSET = (1<<2);
+	PORTB.DIRSET = (1<<2);
 	// set baud rate
 	USART0.BAUD = (uint16_t)USART0_BAUD_RATE(38400);
 	USART0.CTRLB |= USART_TXEN_bm;
@@ -32,6 +35,6 @@ void uart_init(void)
 
 void uart_disable(void)
 {
-	USART0.CTRLB &= ~(1<<USART_TXEN_bp);
+	USART0.CTRLB = 0;
 	USART0.BAUD = (uint16_t)0;
 }
