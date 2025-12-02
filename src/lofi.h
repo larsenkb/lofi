@@ -15,29 +15,31 @@
 ///#define TXBUF_SIZE				8	// must be a power of 2!!!
 
 // PORTA                    physical pkg pin  arduino pin#
-#define DONE_PIN	5	//		3				1
-#define DRV_PIN		4	//		2				0
+#define DONE_PIN	6	//		4				2
+#define DRV_PIN		7	//		5				3
+
+// PORTB
+#define CE_PIN		3	//		8				6
+#define CSN_PIN		4	//		7				5
+// PORTA
+#define SCK_PIN		3	//		19				16
+#define MOSI_PIN	1	//		17				14
+#define MISO_PIN	2	//		18				15
+
+// PORTB
+#define SCL_PIN		0	//		11				9
+#define SDA_PIN		1	//		10				8
 
 // PORTA
-#define CE_PIN		6	//		4				2
-#define CSN_PIN		7	//		5				3
-#define SCK_PIN		3	//		13				10
-#define MOSI_PIN	1	//		11				8
-#define MISO_PIN	2	//		12				9
-
+#define SW_PIN		5	//		3				1
 // PORTB
-#define SCL_PIN		0	//		9				7
-#define SDA_PIN		1	//		8				6
+#define LEDG_PIN	2	//		9				7
 
-// PORTB
-#define SW_PIN		3	//		6				4
-#define LEDG_PIN	2	//		7				5
-
-// PORTA PIN5
+// PORTA PIN6
 #define TPL_DONE_INIT() do { PORTA_DIRSET = (1<<DONE_PIN); PORTA_OUTCLR = (1<<DONE_PIN); } while(0)
 #define TPL_DONE_PULSE() do { PORTA_OUTSET = (1<<DONE_PIN); PORTA_OUTCLR = (1<<DONE_PIN); } while(0)
-// PORTA PIN4
-#define TPL_DRV_INIT() do { PORTA.DIRCLR = (1<<DRV_PIN); PORTA.PIN4CTRL = PORT_ISC_BOTHEDGES_gc; } while(0)
+// PORTA PIN7
+#define TPL_DRV_INIT() do { PORTA.DIRCLR = (1<<DRV_PIN); PORTA.PIN7CTRL = PORT_ISC_RISING_gc; } while(0)
 #define TPL_DRV_INTERRUPT (PORTA.INTFLAGS & (1<<DRV_PIN))
 #define TPL_DRV_CLEAR_INTERRUPT (PORTA.INTFLAGS = (1<<DRV_PIN))
 #define TPL_DRV_HI() (PORTA.IN & (1<<DRV_PIN))
@@ -48,13 +50,13 @@
 #define LEDG_DEASSERT() (PORTB.OUTSET = (1<<LEDG_PIN))
 #define LEDG_ASSERT()   (PORTB.OUTCLR = (1<<LEDG_PIN))
 
-// PORTB PIN3
-#define SW_READ() ((PORTB.IN >> SW_PIN) & 1)
-#define SW_SAFE() do { PORTB.DIRSET = (1<<SW_PIN); PORTB.OUTCLR = (1<<SW_PIN); } while(0)
-#define SW_INIT() (PORTB.DIRCLR = (1<<SW_PIN))
-#define SW_INIT_PC() do { PORTB.DIRCLR = (1<<SW_PIN); PORTB.PIN3CTRL |= PORT_ISC_BOTHEDGES_gc; } while(0)
-#define SW_INTERRUPT (PORTB.INTFLAGS & (1<<SW_PIN))
-#define SW_CLEAR_INTERRUPT_FLAG (PORTB.INTFLAGS = (1<<SW_PIN))
+// PORTA PIN5
+#define SW_READ() ((PORTA.IN >> SW_PIN) & 1)
+#define SW_SAFE() do { PORTA.DIRSET = (1<<SW_PIN); PORTA.OUTCLR = (1<<SW_PIN); } while(0)
+#define SW_INIT() (PORTA.DIRCLR = (1<<SW_PIN))
+#define SW_INIT_PC() do { PORTA.DIRCLR = (1<<SW_PIN); PORTA.PIN5CTRL |= PORT_ISC_BOTHEDGES_gc; } while(0)
+#define SW_INTERRUPT (PORTA.INTFLAGS & (1<<SW_PIN))
+#define SW_CLEAR_INTERRUPT_FLAG (PORTA.INTFLAGS = (1<<SW_PIN))
 
 // define macros to slow clock even more than fuse setting
 // 16MHz internal oscillator / 16 == 1MHz

@@ -1,5 +1,5 @@
-MCU = attiny804
-ARVDUDE_MCU = t804
+MCU = attiny816
+ARVDUDE_MCU = t816
 
 
 # Processor frequency.

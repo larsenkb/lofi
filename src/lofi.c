@@ -419,6 +419,7 @@ void blinkLed(uint8_t status)
 uint8_t  ta[10];
 void printConfig(void)
 {
+#if 0
 	ta[0] = nrfReadReg(CONFIG);
     ta[1] = nrfReadReg(EN_AA);
     ta[2] = nrfReadReg(EN_RXADDR);
@@ -493,6 +494,7 @@ void printConfig(void)
     xprintf("1C:%02X", ta[7]);
     xprintf("  1D:%02X\n", ta[8]);
 //	_delay_loop_2(4000);
+#endif
 	return;
 }
 
