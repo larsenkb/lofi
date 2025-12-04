@@ -8,7 +8,7 @@ ARVDUDE_MCU = t816
 #     calculate timings. Do NOT tack on a 'UL' at the end, this will be done
 #     automatically to create a 32-bit value in your source code.
 #     Typical values are:
-F_CPU = 1000000
+F_CPU = 2000000
 
 
 # Output format. (can be srec, ihex, binary)
@@ -321,13 +321,13 @@ all: lofi.hex
 
 lofi.o: lofi.c uart.h nrf24.h lofi.h xprintf.h i2c.h
 
-uart.o: uart.c uart.h
+uart.o: uart.c uart.h lofi.h Makefile
 
 nrf24.o: nrf24.c nrf24.h nRF24L01.h lofi.h
 
-xprintf.o: xprintf.c xprintf.h
+xprintf.o: xprintf.c xprintf.h lofi.h
 
-i2c.o: i2c.c i2c.h
+i2c.o: i2c.c i2c.h lofi.h
 
 tags: lofi.c uart.c uart.h nrf24.c nrf24.h nRF24L01.h xprintf.c xprintf.h lofi.h i2c.c i2c.h
 	ctags $^

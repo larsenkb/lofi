@@ -8,6 +8,7 @@
 #include <avr/io.h>
 #include <util/delay.h>
 
+#include "lofi.h"
 #include "uart.h"
 #include "xprintf.h"
 
@@ -24,8 +25,8 @@ void uart_putchar(char val)
 void uart_init(void)
 {
 
-	PORTB.OUTSET = (1<<2);
-	PORTB.DIRSET = (1<<2);
+	UART_TX_INIT();
+
 	// set baud rate
 	USART0.BAUD = (uint16_t)USART0_BAUD_RATE(38400);
 	USART0.CTRLB |= USART_TXEN_bm;

@@ -26,13 +26,15 @@ static uint8_t gstatus;
 static uint8_t (*spi_xfer)(uint8_t tx);
 
 #if EN_SPI_HW
+
 uint8_t spi_transfer_HW(uint8_t tx)
 {
 
 	SPI0.DATA = tx;
 
-	while ((SPI0.INTFLAGS & 0x80) == 0)
+	while ((SPI0.INTFLAGS & 0x80) == 0) {
 		_NOP();
+	}
 	return SPI0.DATA;
 
 }
@@ -43,48 +45,34 @@ uint8_t spi_transfer_BB(uint8_t tx)
 {
 	register uint8_t i;
     register uint8_t rx = 0;    
+	register uint8_t ttx = tx;
 
-	//USIDR = (uint8_t)tx;
     for (i = 0x80; i; i >>= 1) {
-
-        if (tx & i) {
-			ASSERT_MOSI();
-        } else {
-			DEASSERT_MOSI();
-        }
-
+		if (ttx & i) ASSERT_MOSI(); else DEASSERT_MOSI();
 		ASSERT_SCK();
-
-		if (PORTA.IN & MISO) {
-            rx |= i;
-        }
-
+		if (READ_MISO()) rx |= i;
 		DEASSERT_SCK();
-
     }
     return rx;
 }
+
 #endif
 
 void spi_init(void)
 {
-	PORTA.DIRSET = CSN;		// OUTPUT
-    PORTA.DIRSET = CE;		// OUTPUT
-	DEASSERT_CE();
-	DEASSERT_CSN();
+	INIT_CSN();
+	INIT_CE();
+	INIT_IRQ();
+	INIT_SCK();
+	INIT_MOSI();
+	INIT_MISO();
 #if EN_SPI_HW
-    PORTA.DIRSET = SCK;		// OUTPUT
-	DEASSERT_SCK();
-	PORTA.DIRSET = MOSI;	// OUTPUT
-///	PORTA.DIRCLR = MISO;	// INPUT
+	SPI0.CTRLA = SPI_MASTER_bm | SPI_CLK2X_bm | (0<<1);
+	SPI0.CTRLB = SPI_SSD_bm | 0x00;
+	SPI0.INTCTRL = 0;
+	SPI0.CTRLA |= SPI_ENABLE_bm;
 	spi_xfer = spi_transfer_HW;
-	SPI0.CTRLB = /*SPI_BUFWR_bm |*/ SPI_SSD_bm;
-	SPI0.CTRLA = SPI_MASTER_bm | SPI_ENABLE_bm | SPI_CLK2X_bm; // | (0x01<<1);
 #else
-    PORTA.DIRSET = SCK;		// OUTPUT
-	DEASSERT_SCK();
-	PORTA.DIRSET = MOSI;	// OUTPUT
-	PORTA.DIRCLR = MISO;	// INPUT
 	SPI0.CTRLA = 0;			// disable HW SPI
 	spi_xfer = spi_transfer_BB;
 #endif

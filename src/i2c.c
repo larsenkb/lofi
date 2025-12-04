@@ -1,17 +1,14 @@
 #include "i2c.h"
-
-#define SCL 0	// PB0 pin 9
-#define SDA 1	// PB1 pin 8
+#include "lofi.h"
 
 #define AHT10_Addr  0x38
 
 static int I2Ccount;
 
-
 void I2C_Init(void)
 {
-  PORTB.DIRCLR = (1<<SCL);
-  PORTB.DIRCLR = (1<<SDA);
+  INIT_SCL();
+  INIT_SDA();
   TWI0.MBAUD = (uint8_t)0;
   TWI0.CTRLA = 0x00;					// 100kHz or 400kHz mode
   TWI0.MCTRLA = TWI_ENABLE_bm;           // Enable as master, no interrupts

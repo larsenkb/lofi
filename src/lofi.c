@@ -101,19 +101,18 @@ uint16_t		atempCalibCnts;
 uint8_t			rfMsgBuf[RF_MSGBUF_SIZE][NRF24_PAYLOAD_LEN-1];
 uint8_t			rfMsgBufWr, rfMsgBufRd;
 
-
 //****************************************************************
 // pinChange_isr
 //   for PA0..PA7
-//   DRVn -> PA4
+//   DRV -> PA7
 //ISR(PCINT0_vect)
 ISR(PORTA_PORT_vect)
 {
-	if (TPL_DRV_INTERRUPT) {
+	if (TPL_DRV_INTERRUPT()) {
 		if (TPL_DRV_HI()) {	// only care about the rising edge
 			FLAGS |= TPL_FLAG;
 		}
-		TPL_DRV_CLEAR_INTERRUPT;
+		TPL_DRV_CLEAR_INTERRUPT();
 	}
 }
 
@@ -177,11 +176,26 @@ int main(void)
 	// to get a 1MHz F_CPU
 	CCP = CCP_IOREG_gc;
 	CLKCTRL.MCLKCTRLA = 0;
+	_NOP();
+	_NOP();
+	_NOP();
+	_NOP();
+
+	CCP = CCP_IOREG_gc;
+	CLKCTRL.MCLKCTRLB = (0x02<<1) | 1;
+	_NOP();
+	_NOP();
+	_NOP();
+	_NOP();
+	
+	CCP = CCP_IOREG_gc;
 	CLKCTRL.OSC20MCTRLA = 0; // let osc turn off when in sleep mode.
 
-	FAST_CLOCK();
+//	FAST_CLOCK();
 
 	// disable Pullups
+	// disable touch
+	// disable other pheripherals new for t816...
 
 	// set unused pins to output low
 	init_unused_pins();
@@ -203,7 +217,7 @@ int main(void)
 
     // init LEDG pin as OUTPUT
 	// LEDG pin is a shared resource with txDbg
-//	ledg_init();		// set as output/high even if not used
+	ledg_init();		// set as output/high even if not used
 
 	// initialize SPI
 	nrfInit(&config);
@@ -260,6 +274,7 @@ int main(void)
 	spin_cnt /= (3 * 4 * 4);
 	spin_cnt += 2;
 
+#if 1
     // initialize uart if eeprom configured
 	if (config.en_txDbg) {
 		uart_init();
@@ -275,6 +290,7 @@ int main(void)
 		uart_disable();
 		config.en_txDbg = 0;
 	}
+#endif
 
 	// ensure USART0 is disabled
 	uart_disable();
@@ -298,16 +314,16 @@ int main(void)
 		uint8_t ledStatus;
 
 		if (FLAGS == 0) {
-			SLOW_CLOCK();
+//			SLOW_CLOCK();
 			sleep_mode();
-			FAST_CLOCK();
+//			FAST_CLOCK();
 		}
 
 		// initialize RF msg buf indices
 		rfMsgBufRd = 0;
 		rfMsgBufWr = 0;
 
-		// can only execute this code if TPL5111 DRVn asserted
+		// can only execute this code if TPL5111 DRV asserted
 		// check to see if it is time to xmit a pkt...
 		if (FLAGS & TPL_FLAG) {
 			tpl_done_pulse();
@@ -327,17 +343,17 @@ int main(void)
 		}
 
 		nrfPowerUpTx();
-		_delay_loop_2(50 * 1);
+		_delay_us(300);
 
 		do {
 			volatile int i;
 			uint8_t retry;
 			bool retransmit;
 
-			nrfFlushTx();
-
 			// clear IRQ causes
 			nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
+
+			nrfFlushTx();
 
 			// Automatically goes to TX mode
 			nrfFillTxFifo(&config, &rfMsgBuf[rfMsgBufRd][0], NRF24_PAYLOAD_LEN-1);        
@@ -350,11 +366,19 @@ int main(void)
 
 				// spin waiting for xmit to complete with good or max retries set
 				// TBD calculate a proper wait time/count...
-				i = spin_cnt;
-				do {
-					_delay_loop_2(70 * 1); // 3 * 4us * 4
+				if (1) {
+					i = 60;
+					do {
+						_delay_us(20);
+					} while (PORTA.IN & (1<<IRQ_PIN) && i--);
 					ledStatus = nrfGetStatus();
-				} while (((ledStatus & ((1<<TX_DS) | (1<<MAX_RT))) == 0) && i--);
+				} else {
+					i = spin_cnt;
+					do {
+						_delay_us(300);
+						ledStatus = nrfGetStatus();
+					} while (((ledStatus & ((1<<TX_DS) | (1<<MAX_RT))) == 0) && i--);
+				}
 
 				// if we fell out of the wait loop something is wrong - retransmit
 				if (i <= 0)
@@ -374,14 +398,10 @@ int main(void)
 			// Bump the read index
 			rfMsgBufRd = (rfMsgBufRd + 1) & (RF_MSGBUF_SIZE - 1);
 
-#if 1
-			// do I really need a delay here?
-			if (rfMsgBufRd != rfMsgBufWr) {
-				_delay_ms(1);
-			}
-#endif
-
 		} while (rfMsgBufRd != rfMsgBufWr);
+
+		// clear IRQ causes
+		nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
 
 		nrfPowerDown();            
 
@@ -419,29 +439,16 @@ void blinkLed(uint8_t status)
 uint8_t  ta[10];
 void printConfig(void)
 {
-#if 0
-	ta[0] = nrfReadReg(CONFIG);
-    ta[1] = nrfReadReg(EN_AA);
-    ta[2] = nrfReadReg(EN_RXADDR);
-    ta[3] = nrfReadReg(SETUP_AW);
-	ta[4] = nrfReadReg(SETUP_RETR);
-    ta[5] = nrfReadReg(RF_CH);
-    ta[6] = nrfReadReg(RF_SETUP);
-    ta[7] = nrfReadReg(STATUS);
-    ta[8] = nrfReadReg(OBSERVE_TX);
-    ta[9] = nrfReadReg(CD);
-    xprintf("\nnrf config:\n");
-	xprintf("00:%02x\n", ta[0]);
-    xprintf(" %02x", ta[1]);
-    xprintf(" %02x", ta[2]);
-    xprintf(" %02X", ta[3]);
-	xprintf(" %02X", ta[4]);
-    xprintf(" %02X", ta[5]);
-    xprintf(" %02X", ta[6]);
-    xprintf(" %02X", ta[7]);
-    xprintf(" %02X\n", ta[8]);
-    xprintf("09:%02X\n", ta[9]);
-//	_delay_loop_2(8000);
+    xprintf("\nCONFIG:     %02X\n", nrfReadReg(CONFIG));
+    xprintf("EN_AA:      %02X\n", nrfReadReg(EN_AA));
+    xprintf("EN_RXADDR:  %02X\n", nrfReadReg(EN_RXADDR));
+    xprintf("SETUP_AW:   %02X\n", nrfReadReg(SETUP_AW));
+	xprintf("SETUP_RETR: %02X\n", nrfReadReg(SETUP_RETR));
+    xprintf("RF_CH:      %02X\n", nrfReadReg(RF_CH));
+    xprintf("RF_SETUP:   %02X\n", nrfReadReg(RF_SETUP));
+    xprintf("STATUS:     %02X\n", nrfReadReg(STATUS));
+    xprintf("OBSERVE_TX: %02X\n", nrfReadReg(OBSERVE_TX));
+    xprintf("CD:         %02X\n", nrfReadReg(CD));
 
 	int i;
 	xprintf("config.p0Addr[]:  ");
@@ -454,11 +461,9 @@ void printConfig(void)
 	// read TX_ADDR
 	nrfReadRegs(0x10, ta, 5);
 	xprintf("TX_ADDR:   %02X%02X%02X%02X%02X\n", ta[4], ta[3], ta[2], ta[1], ta[0]);
-//	_delay_loop_2(8000);
 	// read RX_ADDR_P0
 	nrfReadRegs(RX_ADDR_P0, ta, 5);
 	xprintf("RX_ADDR_P0:%02X%02X%02X%02X%02X\n", ta[4], ta[3], ta[2], ta[1], ta[0]);
-//	_delay_loop_2(8000);
 	// read RX_ADDR_P1
 	nrfReadRegs(0x0b, ta, 5);
     ta[5] = nrfReadReg(0x0c);
@@ -470,10 +475,10 @@ void printConfig(void)
     xprintf(" _P3:%02X", ta[6]);
     xprintf(" _P4:%02X", ta[7]);
     xprintf(" _P5:%02X\n", ta[8]);
-//	_delay_loop_2(8000);
-    ta[1] = nrfReadReg(EN_AA);
-    ta[2] = nrfReadReg(EN_RXADDR);
-	xprintf("EN_AA: %02X   EN_RXADDR: %02X\n", ta[1], ta[2]);
+#if 1
+//    ta[1] = nrfReadReg(EN_AA);
+//    ta[2] = nrfReadReg(EN_RXADDR);
+//	xprintf("EN_AA: %02X   EN_RXADDR: %02X\n", ta[1], ta[2]);
 
     ta[0] = nrfReadReg(0x11);
     ta[1] = nrfReadReg(0x12);
@@ -493,7 +498,6 @@ void printConfig(void)
     xprintf("  17:%02X\n", ta[6]);
     xprintf("1C:%02X", ta[7]);
     xprintf("  1D:%02X\n", ta[8]);
-//	_delay_loop_2(4000);
 #endif
 	return;
 }

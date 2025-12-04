@@ -21,48 +21,76 @@
 // PORTB
 #define CE_PIN		3	//		8				6
 #define CSN_PIN		4	//		7				5
+
 // PORTA
 #define SCK_PIN		3	//		19				16
-#define MOSI_PIN	1	//		17				14
 #define MISO_PIN	2	//		18				15
-
+#define MOSI_PIN	1	//		17				14
+#define IRQ_PIN		5	//		3				1
 // PORTB
 #define SCL_PIN		0	//		11				9
 #define SDA_PIN		1	//		10				8
 
-// PORTA
-#define SW_PIN		5	//		3				1
 // PORTB
+#define SW_PIN		5	//		6				4
+
+// PORTB shares pin with USART TX
 #define LEDG_PIN	2	//		9				7
 
+// PORTB shares pin with LEDG
+#define TX_PIN	   2	//		9				7
+
+#define INIT_SCL() (PORTB.DIRCLR = (1<<SCL_PIN))
+#define INIT_SDA() (PORTB.DIRCLR = (1<<SDA_PIN))
+
+#define ASSERT_CE()		(PORTB.OUTSET = (1<<CE_PIN))
+#define DEASSERT_CE()	(PORTB.OUTCLR = (1<<CE_PIN))
+#define ASSERT_CSN()	(PORTB.OUTCLR = (1<<CSN_PIN))
+#define DEASSERT_CSN()	(PORTB.OUTSET = (1<<CSN_PIN))
+#define ASSERT_SCK()	(PORTA.OUTSET = (1<<SCK_PIN))
+#define DEASSERT_SCK()	(PORTA.OUTCLR = (1<<SCK_PIN))
+#define ASSERT_MOSI()	(PORTA.OUTSET = (1<<MOSI_PIN))
+#define DEASSERT_MOSI()	(PORTA.OUTCLR = (1<<MOSI_PIN))
+#define	INIT_CSN() do { PORTB.DIRSET = (1<<CSN_PIN); DEASSERT_CSN(); } while(0)	// OUTPUT
+#define	INIT_CE() do { PORTB.DIRSET = (1<<CE_PIN); DEASSERT_CE(); } while(0)		// OUTPUT
+#define INIT_SCK() do { PORTA.DIRSET = (1<<SCK_PIN); DEASSERT_SCK(); } while(0)		// OUTPUT
+#define INIT_MOSI() do { PORTA.DIRSET = (1<<MOSI_PIN); } while(0)	// OUTPUT
+#define INIT_MISO() do { PORTA.DIRCLR = (1<<MISO_PIN); } while(0)	// INPUT
+#define INIT_IRQ() do { PORTA.DIRCLR = (1<<IRQ_PIN); } while(0)	// INPUT
+#define READ_MISO() (PORTA.IN & (1<<MISO_PIN))
+
 // PORTA PIN6
-#define TPL_DONE_INIT() do { PORTA_DIRSET = (1<<DONE_PIN); PORTA_OUTCLR = (1<<DONE_PIN); } while(0)
-#define TPL_DONE_PULSE() do { PORTA_OUTSET = (1<<DONE_PIN); PORTA_OUTCLR = (1<<DONE_PIN); } while(0)
+#define TPL_DONE_INIT() do { PORTA.DIRSET = (1<<DONE_PIN); PORTA.OUTCLR = (1<<DONE_PIN); } while(0)
+#define TPL_DONE_PULSE() do { PORTA.OUTSET = (1<<DONE_PIN); PORTA.OUTCLR = (1<<DONE_PIN); } while(0)
+
 // PORTA PIN7
-#define TPL_DRV_INIT() do { PORTA.DIRCLR = (1<<DRV_PIN); PORTA.PIN7CTRL = PORT_ISC_RISING_gc; } while(0)
-#define TPL_DRV_INTERRUPT (PORTA.INTFLAGS & (1<<DRV_PIN))
-#define TPL_DRV_CLEAR_INTERRUPT (PORTA.INTFLAGS = (1<<DRV_PIN))
+#define TPL_DRV_INIT() do { PORTA.DIRCLR = (1<<DRV_PIN); PORTA.PIN7CTRL = 1; } while(0)
+#define TPL_DRV_INTERRUPT() (PORTA.INTFLAGS & (1<<DRV_PIN))
+#define TPL_DRV_CLEAR_INTERRUPT() (PORTA.INTFLAGS = (1<<DRV_PIN))
 #define TPL_DRV_HI() (PORTA.IN & (1<<DRV_PIN))
 
-// PORTB PIN2
+// PORTB PIN2 for LEDG
 //#define LEDG_INIT() do { PORTB.DIRSET = (1<<LEDG_PIN); PORTB.OUTSET = (1<<LEDG_PIN); } while(0)
 #define LEDG_INIT() do { PORTB.OUTSET = (1<<LEDG_PIN); PORTB.DIRSET = (1<<LEDG_PIN); } while(0)
 #define LEDG_DEASSERT() (PORTB.OUTSET = (1<<LEDG_PIN))
 #define LEDG_ASSERT()   (PORTB.OUTCLR = (1<<LEDG_PIN))
 
-// PORTA PIN5
-#define SW_READ() ((PORTA.IN >> SW_PIN) & 1)
-#define SW_SAFE() do { PORTA.DIRSET = (1<<SW_PIN); PORTA.OUTCLR = (1<<SW_PIN); } while(0)
-#define SW_INIT() (PORTA.DIRCLR = (1<<SW_PIN))
-#define SW_INIT_PC() do { PORTA.DIRCLR = (1<<SW_PIN); PORTA.PIN5CTRL |= PORT_ISC_BOTHEDGES_gc; } while(0)
-#define SW_INTERRUPT (PORTA.INTFLAGS & (1<<SW_PIN))
-#define SW_CLEAR_INTERRUPT_FLAG (PORTA.INTFLAGS = (1<<SW_PIN))
+// PORTB PIN2 for USART
+#define UART_TX_INIT() do { PORTB.DIRSET = (1<<TX_PIN); PORTB.OUTSET = (1<<TX_PIN); } while(0)
+
+// PORTB PIN5
+#define SW_READ() ((PORTB.IN >> SW_PIN) & 1)
+#define SW_SAFE() do { PORTB.DIRSET = (1<<SW_PIN); PORTB.OUTCLR = (1<<SW_PIN); } while(0)
+#define SW_INIT() (PORTB.DIRCLR = (1<<SW_PIN))
+#define SW_INIT_PC() do { PORTB.DIRCLR = (1<<SW_PIN); PORTB.PIN5CTRL |= PORT_ISC_BOTHEDGES_gc; } while(0)
+#define SW_INTERRUPT (PORTB.INTFLAGS & (1<<SW_PIN))
+#define SW_CLEAR_INTERRUPT_FLAG (PORTB.INTFLAGS = (1<<SW_PIN))
 
 // define macros to slow clock even more than fuse setting
 // 16MHz internal oscillator / 16 == 1MHz
 #define FAST_CLOCK() do {       \
 		CCP = CCP_IOREG_gc;		\
-		CLKCTRL.MCLKCTRLB = (3<<1) | 1; \
+		CLKCTRL.MCLKCTRLB = (1<<1) | 1; \
 	} while (0)
 
 // 16MHz internal oscillator / 64 == 250KHz

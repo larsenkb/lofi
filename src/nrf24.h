@@ -22,21 +22,6 @@
 #define LOW 0
 #define HIGH 1
 
-#define CE				(1<<CE_PIN)		/* PORTA */
-#define CSN				(1<<CSN_PIN)	/* PORTA */
-#define SCK				(1<<SCK_PIN)	/* PORTA */
-#define MOSI			(1<<MOSI_PIN)	/* PORTA */
-#define MISO			(1<<MISO_PIN)	/* PORTA */
-#define ASSERT_CE()		(PORTA.OUTSET = CE)
-#define DEASSERT_CE()	(PORTA.OUTCLR = CE)
-#define ASSERT_CSN()	(PORTA.OUTCLR = CSN)
-#define DEASSERT_CSN()	(PORTA.OUTSET = CSN)
-#define ASSERT_SCK()	(PORTA.OUTSET = SCK)
-#define DEASSERT_SCK()	(PORTA.OUTCLR = SCK)
-#define ASSERT_MOSI()	(PORTA.OUTSET = MOSI)
-#define DEASSERT_MOSI()	(PORTA.OUTCLR = MOSI)
-
-
 #define nrf24_ADDR_LEN 5
 
 void    nrfInit(config_t *config);
