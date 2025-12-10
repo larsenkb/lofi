@@ -15,68 +15,88 @@
 ///#define TXBUF_SIZE				8	// must be a power of 2!!!
 
 // PORTA                    physical pkg pin  arduino pin#
+#define DONE_PORT	PORTA
 #define DONE_PIN	6	//		4				2
+#define DRV_PORT	PORTA
 #define DRV_PIN		7	//		5				3
 
 // PORTB
+#define CE_PORT		PORTB
 #define CE_PIN		3	//		8				6
+#define CSN_PORT	PORTB
 #define CSN_PIN		4	//		7				5
 
 // PORTA
+#define SCK_PORT	PORTA
 #define SCK_PIN		3	//		19				16
+#define MISO_PORT	PORTA
 #define MISO_PIN	2	//		18				15
+#define MOSI_PORT	PORTA
 #define MOSI_PIN	1	//		17				14
+#define IRQ_PORT	PORTA
 #define IRQ_PIN		5	//		3				1
+
 // PORTB
+#define SCL_PORT	PORTB
 #define SCL_PIN		0	//		11				9
+#define SDA_PORT	PORTB
 #define SDA_PIN		1	//		10				8
 
 // PORTB
+#define SW_PORT		PORTB
 #define SW_PIN		5	//		6				4
 
 // PORTB shares pin with USART TX
+#define LEDG_PORT	PORTB
 #define LEDG_PIN	2	//		9				7
 
 // PORTB shares pin with LEDG
-#define TX_PIN	   2	//		9				7
+#define TX_PORT		PORTB
+#define TX_PIN	    2	//		9				7
 
-#define INIT_SCL() (PORTB.DIRCLR = (1<<SCL_PIN))
-#define INIT_SDA() (PORTB.DIRCLR = (1<<SDA_PIN))
+#define INIT_SCL() (SCL_PORT.DIRCLR = (1<<SCL_PIN))
+#define INIT_SDA() (SDA_PORT.DIRCLR = (1<<SDA_PIN))
 
-#define ASSERT_CE()		(PORTB.OUTSET = (1<<CE_PIN))
-#define DEASSERT_CE()	(PORTB.OUTCLR = (1<<CE_PIN))
-#define ASSERT_CSN()	(PORTB.OUTCLR = (1<<CSN_PIN))
-#define DEASSERT_CSN()	(PORTB.OUTSET = (1<<CSN_PIN))
-#define ASSERT_SCK()	(PORTA.OUTSET = (1<<SCK_PIN))
-#define DEASSERT_SCK()	(PORTA.OUTCLR = (1<<SCK_PIN))
-#define ASSERT_MOSI()	(PORTA.OUTSET = (1<<MOSI_PIN))
-#define DEASSERT_MOSI()	(PORTA.OUTCLR = (1<<MOSI_PIN))
-#define	INIT_CSN() do { PORTB.DIRSET = (1<<CSN_PIN); DEASSERT_CSN(); } while(0)	// OUTPUT
-#define	INIT_CE() do { PORTB.DIRSET = (1<<CE_PIN); DEASSERT_CE(); } while(0)		// OUTPUT
-#define INIT_SCK() do { PORTA.DIRSET = (1<<SCK_PIN); DEASSERT_SCK(); } while(0)		// OUTPUT
-#define INIT_MOSI() do { PORTA.DIRSET = (1<<MOSI_PIN); } while(0)	// OUTPUT
-#define INIT_MISO() do { PORTA.DIRCLR = (1<<MISO_PIN); } while(0)	// INPUT
-#define INIT_IRQ() do { PORTA.DIRCLR = (1<<IRQ_PIN); } while(0)	// INPUT
-#define READ_MISO() (PORTA.IN & (1<<MISO_PIN))
+#define ASSERT_CE()		(CE_PORT.OUTSET = (1<<CE_PIN))
+#define DEASSERT_CE()	(CE_PORT.OUTCLR = (1<<CE_PIN))
+#define ASSERT_CSN()	(CSN_PORT.OUTCLR = (1<<CSN_PIN))
+#define DEASSERT_CSN()	(CSN_PORT.OUTSET = (1<<CSN_PIN))
+#define ASSERT_SCK()	(SCK_PORT.OUTSET = (1<<SCK_PIN))
+#define DEASSERT_SCK()	(SCK_PORT.OUTCLR = (1<<SCK_PIN))
+#define ASSERT_MOSI()	(MOSI_PORT.OUTSET = (1<<MOSI_PIN))
+#define DEASSERT_MOSI()	(MOSI_PORT.OUTCLR = (1<<MOSI_PIN))
+#define	INIT_CSN() do { CSN_PORT.DIRSET = (1<<CSN_PIN); DEASSERT_CSN(); } while(0)	// OUTPUT
+#define	INIT_CE() do { CE_PORT.DIRSET = (1<<CE_PIN); DEASSERT_CE(); } while(0)		// OUTPUT
+#define INIT_SCK() do { SCK_PORT.DIRSET = (1<<SCK_PIN); DEASSERT_SCK(); } while(0)		// OUTPUT
+#define INIT_MOSI() do { MOSI_PORT.DIRSET = (1<<MOSI_PIN); } while(0)	// OUTPUT
+#define INIT_MISO() do { MISO_PORT.DIRCLR = (1<<MISO_PIN); } while(0)	// INPUT
+#define INIT_IRQ() do { IRQ_PORT.DIRCLR = (1<<IRQ_PIN); } while(0)	// INPUT
+#define READ_MISO() (MISO_PORT.IN & (1<<MISO_PIN))
 
 // PORTA PIN6
-#define TPL_DONE_INIT() do { PORTA.DIRSET = (1<<DONE_PIN); PORTA.OUTCLR = (1<<DONE_PIN); } while(0)
-#define TPL_DONE_PULSE() do { PORTA.OUTSET = (1<<DONE_PIN); PORTA.OUTCLR = (1<<DONE_PIN); } while(0)
+#define TPL_DONE_INIT() do { DONE_PORT.DIRSET = (1<<DONE_PIN); DONE_PORT.OUTCLR = (1<<DONE_PIN); } while(0)
+#define TPL_DONE_PULSE() do { DONE_PORT.OUTSET = (1<<DONE_PIN); DONE_PORT.OUTCLR = (1<<DONE_PIN); } while(0)
 
 // PORTA PIN7
-#define TPL_DRV_INIT() do { PORTA.DIRCLR = (1<<DRV_PIN); PORTA.PIN7CTRL = 1; } while(0)
-#define TPL_DRV_INTERRUPT() (PORTA.INTFLAGS & (1<<DRV_PIN))
-#define TPL_DRV_CLEAR_INTERRUPT() (PORTA.INTFLAGS = (1<<DRV_PIN))
-#define TPL_DRV_HI() (PORTA.IN & (1<<DRV_PIN))
+#define TPL_DRV_INIT() do { DRV_PORT.DIRCLR = (1<<DRV_PIN); DRV_PORT.PIN7CTRL = 1; } while(0)
+#define TPL_DRV_INTERRUPT() (DRV_PORT.INTFLAGS & (1<<DRV_PIN))
+#define TPL_DRV_CLEAR_INTERRUPT() (DRV_PORT.INTFLAGS = (1<<DRV_PIN))
+#define TPL_DRV_HI() (DRV_PORT.IN & (1<<DRV_PIN))
 
 // PORTB PIN2 for LEDG
 //#define LEDG_INIT() do { PORTB.DIRSET = (1<<LEDG_PIN); PORTB.OUTSET = (1<<LEDG_PIN); } while(0)
-#define LEDG_INIT() do { PORTB.OUTSET = (1<<LEDG_PIN); PORTB.DIRSET = (1<<LEDG_PIN); } while(0)
-#define LEDG_DEASSERT() (PORTB.OUTSET = (1<<LEDG_PIN))
-#define LEDG_ASSERT()   (PORTB.OUTCLR = (1<<LEDG_PIN))
+#if 1
+#define LEDG_DEASSERT() (LEDG_PORT.OUTSET = (1<<LEDG_PIN))
+#define LEDG_ASSERT()   (LEDG_PORT.OUTCLR = (1<<LEDG_PIN))
+#define LEDG_INIT() do { LEDG_PORT.DIRSET = (1<<LEDG_PIN); LEDG_DEASSERT(); } while(0)
+#else
+#define LEDG_INIT() do { LEDG_PORT.OUTSET = (1<<LEDG_PIN); LEDG_PORT.DIRSET = (1<<LEDG_PIN); } while(0)
+#define LEDG_DEASSERT() (LEDG_PORT.OUTSET = (1<<LEDG_PIN))
+#define LEDG_ASSERT()   (LEDG_PORT.OUTCLR = (1<<LEDG_PIN))
+#endif
 
 // PORTB PIN2 for USART
-#define UART_TX_INIT() do { PORTB.DIRSET = (1<<TX_PIN); PORTB.OUTSET = (1<<TX_PIN); } while(0)
+#define UART_TX_INIT() do { TX_PORT.DIRSET = (1<<TX_PIN); TX_PORT.OUTSET = (1<<TX_PIN); } while(0)
 
 // PORTB PIN5
 #define SW_READ() ((PORTB.IN >> SW_PIN) & 1)
