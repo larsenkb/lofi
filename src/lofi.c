@@ -191,8 +191,6 @@ int main(void)
 	CCP = CCP_IOREG_gc;
 	CLKCTRL.OSC20MCTRLA = 0; // let osc turn off when in sleep mode.
 
-//	FAST_CLOCK();
-
 	// disable Pullups
 	// disable touch
 	// disable other pheripherals new for t816...
@@ -314,9 +312,7 @@ int main(void)
 		uint8_t ledStatus;
 
 		if (FLAGS == 0) {
-//			SLOW_CLOCK();
 			sleep_mode();
-//			FAST_CLOCK();
 		}
 
 		// initialize RF msg buf indices
@@ -343,15 +339,18 @@ int main(void)
 		}
 
 		nrfPowerUpTx();
-		_delay_us(300);
+
+		// Power Down to Standby Mode can take 1.5, 3.0 or 4.5 ms depending on crystal
+		// better delay the maximum in case I get some nrf modules with crappy crystals
+		_delay_us(4500);
 
 		do {
 			volatile int i;
-			uint8_t retry;
+			int retry;
 			bool retransmit;
 
 			// clear IRQ causes
-			nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
+			nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
 
 			nrfFlushTx();
 
@@ -370,7 +369,7 @@ int main(void)
 					i = 60;
 					do {
 						_delay_us(20);
-					} while (PORTA.IN & (1<<IRQ_PIN) && i--);
+					} while ((PORTA.IN & (1<<IRQ_PIN)) && i--);
 					ledStatus = nrfGetStatus();
 				} else {
 					i = spin_cnt;
@@ -381,13 +380,13 @@ int main(void)
 				}
 
 				// if we fell out of the wait loop something is wrong - retransmit
-				if (i <= 0)
+				if (i < 0)
 					ledStatus |= (1<<MAX_RT);
 
 				// we tried to xmit the maximum nbr of times to no avail - try again...
 				if (retry-- && (ledStatus & (1<<MAX_RT))) {
 					// clear IRQ causes
-					nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
+					nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
 					nrfRetransmit();
 					retransmit = true;
 				} else {
@@ -401,7 +400,7 @@ int main(void)
 		} while (rfMsgBufRd != rfMsgBufWr);
 
 		// clear IRQ causes
-		nrfWriteReg(STATUS, ((1<<RX_DR) | (1<<TX_DS) | (1<<MAX_RT))); 
+		nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
 
 		nrfPowerDown();            
 

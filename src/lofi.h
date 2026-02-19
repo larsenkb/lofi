@@ -99,25 +99,13 @@
 #define UART_TX_INIT() do { TX_PORT.DIRSET = (1<<TX_PIN); TX_PORT.OUTSET = (1<<TX_PIN); } while(0)
 
 // PORTB PIN5
-#define SW_READ() ((PORTB.IN >> SW_PIN) & 1)
-#define SW_SAFE() do { PORTB.DIRSET = (1<<SW_PIN); PORTB.OUTCLR = (1<<SW_PIN); } while(0)
-#define SW_INIT() (PORTB.DIRCLR = (1<<SW_PIN))
-#define SW_INIT_PC() do { PORTB.DIRCLR = (1<<SW_PIN); PORTB.PIN5CTRL |= PORT_ISC_BOTHEDGES_gc; } while(0)
-#define SW_INTERRUPT (PORTB.INTFLAGS & (1<<SW_PIN))
-#define SW_CLEAR_INTERRUPT_FLAG (PORTB.INTFLAGS = (1<<SW_PIN))
+#define SW_READ() ((SW_PORT.IN >> SW_PIN) & 1)
+#define SW_SAFE() do { SW_PORT.DIRSET = (1<<SW_PIN); SW_PORT.OUTCLR = (1<<SW_PIN); } while(0)
+#define SW_INIT() (SW_PORT.DIRCLR = (1<<SW_PIN))
+#define SW_INIT_PC() do { SW_PORT.DIRCLR = (1<<SW_PIN); SW_PORT.PIN5CTRL |= PORT_ISC_BOTHEDGES_gc; } while(0)
+#define SW_INTERRUPT (SW_PORT.INTFLAGS & (1<<SW_PIN))
+#define SW_CLEAR_INTERRUPT_FLAG (SW_PORT.INTFLAGS = (1<<SW_PIN))
 
-// define macros to slow clock even more than fuse setting
-// 16MHz internal oscillator / 16 == 1MHz
-#define FAST_CLOCK() do {       \
-		CCP = CCP_IOREG_gc;		\
-		CLKCTRL.MCLKCTRLB = (1<<1) | 1; \
-	} while (0)
-
-// 16MHz internal oscillator / 64 == 250KHz
-#define SLOW_CLOCK() do {       \
-		CCP = CCP_IOREG_gc;		\
-		CLKCTRL.MCLKCTRLB = (5<<1) | 1; \
-	} while (0)
 
 #define PWB_REV       GPIOR1
 
