@@ -239,7 +239,7 @@ void nrfFillTxFifo(config_t *config, uint8_t *buf, uint8_t buf_length)
 void nrfPulseCE(void)
 {
 	ASSERT_CE();
-	_delay_loop_1(20);
+	_delay_loop_1(10);
 	DEASSERT_CE();
 }
 
