@@ -73,7 +73,7 @@
 #include "xprintf.h"
 
 
-const uint16_t revision = 1;	// increment this for each release
+const uint16_t revision = 2;	// increment this for each release
 
 int spin_cnt;
 
@@ -342,7 +342,7 @@ int main(void)
 
 		// Power Down to Standby Mode can take 1.5, 3.0 or 4.5 ms depending on crystal
 		// better delay the maximum in case I get some nrf modules with crappy crystals
-		_delay_us(4500);
+		_delay_us(1500);
 
 		do {
 			volatile int i;
@@ -374,7 +374,7 @@ int main(void)
 				} else {
 					i = spin_cnt;
 					do {
-						_delay_us(300);
+						_delay_us(320);
 						ledStatus = nrfGetStatus();
 					} while (((ledStatus & ((1<<TX_DS) | (1<<MAX_RT))) == 0) && i--);
 				}
