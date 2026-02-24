@@ -343,6 +343,7 @@ int main(void)
 		// Power Down to Standby Mode can take 1.5, 3.0 or 4.5 ms depending on crystal
 		// better delay the maximum in case I get some nrf modules with crappy crystals
 		_delay_us(1500);
+			nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
 
 		do {
 			volatile int i;
@@ -350,7 +351,7 @@ int main(void)
 			bool retransmit;
 
 			// clear IRQ causes
-			nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
+//			nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
 
 			nrfFlushTx();
 
@@ -360,6 +361,8 @@ int main(void)
 			retry = 1;
 
 			do {
+				retransmit = false;
+
 				// Start the transmission
 				nrfPulseCE();
 
@@ -370,7 +373,8 @@ int main(void)
 					do {
 						_delay_us(20);
 					} while ((PORTA.IN & (1<<IRQ_PIN)) && i--);
-					ledStatus = nrfGetStatus();
+					ledStatus = nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
+//					ledStatus = nrfGetStatus();
 				} else {
 					i = spin_cnt;
 					do {
@@ -386,11 +390,11 @@ int main(void)
 				// we tried to xmit the maximum nbr of times to no avail - try again...
 				if (retry-- && (ledStatus & (1<<MAX_RT))) {
 					// clear IRQ causes
-					nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
+//					nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
 					nrfRetransmit();
 					retransmit = true;
-				} else {
-					retransmit = false;
+//				} else {
+//					retransmit = false;
 				}
 			} while (retransmit);
 
@@ -400,7 +404,7 @@ int main(void)
 		} while (rfMsgBufRd != rfMsgBufWr);
 
 		// clear IRQ causes
-		nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
+//		nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
 
 		nrfPowerDown();            
 
