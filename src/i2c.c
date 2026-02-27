@@ -9,6 +9,7 @@ void I2C_Init(void)
 {
   INIT_SCL();
   INIT_SDA();
+  TWI0.MCTRLA = 0;						// disable TWI host
   TWI0.MBAUD = (uint8_t)0;
   TWI0.CTRLA = 0x00;					// 100kHz or 400kHz mode
   TWI0.MCTRLA = TWI_ENABLE_bm;           // Enable as master, no interrupts
@@ -73,6 +74,8 @@ static uint32_t rawHumd;
 
 static void readAHT10(void)
 {
+	int i;
+
 	// initiate a sensor reading
 	I2C_Start(AHT10_Addr, 0);
 	I2C_Write( 0xac );
@@ -81,13 +84,15 @@ static void readAHT10(void)
 	I2C_Stop();
 
 	// loop/wait until reading done
+	i = 30;
 	uint8_t stat;
 	do {
-		_delay_loop_2(500);
+		_delay_us(4000);
 		I2C_Start(0x70>>1, 1);
 		stat = I2C_Read();
 		I2C_Stop();
-	} while ((stat & 0x80) == 0x80);
+	} while (((stat & 0x80) == 0x80) && i--);
+	if (i < 0) return;
 
 	// read Temperature and Humidity
 	I2C_Start(0x70>>1, 6);
@@ -99,16 +104,6 @@ static void readAHT10(void)
 	raw[5] = I2C_Read();
 	I2C_Stop();
 	
-#if 0
-	// go into low power mode
-	_delay_loop_2(5);
-	I2C_Start(0x70>>1, 0);
-	I2C_Write( 0xe1 );
-	I2C_Write( 0x08 );
-	I2C_Write( 0x00 );
-	I2C_Stop();
-#endif
-
 	rawHumd = raw[1];
 	rawHumd = (rawHumd<<8) + raw[2];
 	rawHumd = (rawHumd<<4) + ((raw[3]>>4) & 0xF);

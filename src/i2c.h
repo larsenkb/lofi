@@ -2,7 +2,7 @@
 #define __I2C_H__
 
 #include <avr/io.h>
-#include <util/delay_basic.h>
+#include <util/delay.h>
 #include <avr/cpufunc.h>
 #include <stdbool.h>
 
