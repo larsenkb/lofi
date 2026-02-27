@@ -12,100 +12,138 @@
 
 #define EEPROM_NODEID_ADR		((uint8_t *)0)
 #define NRF24_PAYLOAD_LEN		(sizeof(sensor_t) + 1)
-///#define TXBUF_SIZE				8	// must be a power of 2!!!
 
-// PORTA                    physical pkg pin  arduino pin#
+// TPL5111                  physical pin   arduino pin#
+#if defined(__AVR_ATtiny814__) || defined(__AVR_ATtiny804__)
+#define DONE_PIN	5	//		3				1
+#define DRV_PIN		4	//		2				0
 #define DONE_PORT	PORTA
-#define DONE_PIN	6	//		4				2
 #define DRV_PORT	PORTA
+#define DRV_PINCTRL	PIN4CTRL
+#elif defined(__AVR_ATtiny816__)
+#define DONE_PIN	6	//		4				2
 #define DRV_PIN		7	//		5				3
+#define DONE_PORT	PORTA
+#define DRV_PORT	PORTA
+#define DRV_PINCTRL	PIN7CTRL
+#endif
 
-// PORTB
-#define CE_PORT		PORTB
-#define CE_PIN		3	//		8				6
-#define CSN_PORT	PORTB
-#define CSN_PIN		4	//		7				5
-
-// PORTA
-#define SCK_PORT	PORTA
-#define SCK_PIN		3	//		19				16
-#define MISO_PORT	PORTA
-#define MISO_PIN	2	//		18				15
-#define MOSI_PORT	PORTA
-#define MOSI_PIN	1	//		17				14
-#define IRQ_PORT	PORTA
-#define IRQ_PIN		5	//		3				1
-
-// PORTB
-#define SCL_PORT	PORTB
-#define SCL_PIN		0	//		11				9
-#define SDA_PORT	PORTB
-#define SDA_PIN		1	//		10				8
-
-// PORTB
-#define SW_PORT		PORTB
-#define SW_PIN		5	//		6				4
-
-// PORTB shares pin with USART TX
-#define LEDG_PORT	PORTB
-#define LEDG_PIN	2	//		9				7
-
-// PORTB shares pin with LEDG
-#define TX_PORT		PORTB
-#define TX_PIN	    2	//		9				7
-
-#define INIT_SCL() (SCL_PORT.DIRCLR = (1<<SCL_PIN))
-#define INIT_SDA() (SDA_PORT.DIRCLR = (1<<SDA_PIN))
-
-#define ASSERT_CE()		(CE_PORT.OUTSET = (1<<CE_PIN))
-#define DEASSERT_CE()	(CE_PORT.OUTCLR = (1<<CE_PIN))
-#define ASSERT_CSN()	(CSN_PORT.OUTCLR = (1<<CSN_PIN))
-#define DEASSERT_CSN()	(CSN_PORT.OUTSET = (1<<CSN_PIN))
-#define ASSERT_SCK()	(SCK_PORT.OUTSET = (1<<SCK_PIN))
-#define DEASSERT_SCK()	(SCK_PORT.OUTCLR = (1<<SCK_PIN))
-#define ASSERT_MOSI()	(MOSI_PORT.OUTSET = (1<<MOSI_PIN))
-#define DEASSERT_MOSI()	(MOSI_PORT.OUTCLR = (1<<MOSI_PIN))
-#define	INIT_CSN() do { CSN_PORT.DIRSET = (1<<CSN_PIN); DEASSERT_CSN(); } while(0)	// OUTPUT
-#define	INIT_CE() do { CE_PORT.DIRSET = (1<<CE_PIN); DEASSERT_CE(); } while(0)		// OUTPUT
-#define INIT_SCK() do { SCK_PORT.DIRSET = (1<<SCK_PIN); DEASSERT_SCK(); } while(0)		// OUTPUT
-#define INIT_MOSI() do { MOSI_PORT.DIRSET = (1<<MOSI_PIN); } while(0)	// OUTPUT
-#define INIT_MISO() do { MISO_PORT.DIRCLR = (1<<MISO_PIN); } while(0)	// INPUT
-#define INIT_IRQ() do { IRQ_PORT.DIRCLR = (1<<IRQ_PIN); } while(0)	// INPUT
-#define READ_MISO() (MISO_PORT.IN & (1<<MISO_PIN))
-
-// PORTA PIN6
 #define TPL_DONE_INIT() do { DONE_PORT.DIRSET = (1<<DONE_PIN); DONE_PORT.OUTCLR = (1<<DONE_PIN); } while(0)
-#define TPL_DONE_PULSE() do { DONE_PORT.OUTSET = (1<<DONE_PIN); DONE_PORT.OUTCLR = (1<<DONE_PIN); } while(0)
-
-// PORTA PIN7
-#define TPL_DRV_INIT() do { DRV_PORT.DIRCLR = (1<<DRV_PIN); DRV_PORT.PIN7CTRL = 1; } while(0)
+#define TPL_DONE_PULSE() do { DONE_PORT.OUTSET = (1<<DONE_PIN); _NOP(); DONE_PORT.OUTCLR = (1<<DONE_PIN); } while(0)
+#define TPL_DRV_INIT() do { DRV_PORT.DIRCLR = (1<<DRV_PIN); DRV_PORT.DRV_PINCTRL = 1; } while(0)
 #define TPL_DRV_INTERRUPT() (DRV_PORT.INTFLAGS & (1<<DRV_PIN))
 #define TPL_DRV_CLEAR_INTERRUPT() (DRV_PORT.INTFLAGS = (1<<DRV_PIN))
 #define TPL_DRV_HI() (DRV_PORT.IN & (1<<DRV_PIN))
 
-// PORTB PIN2 for LEDG
-//#define LEDG_INIT() do { PORTB.DIRSET = (1<<LEDG_PIN); PORTB.OUTSET = (1<<LEDG_PIN); } while(0)
-#if 1
-#define LEDG_DEASSERT() (LEDG_PORT.OUTSET = (1<<LEDG_PIN))
-#define LEDG_ASSERT()   (LEDG_PORT.OUTCLR = (1<<LEDG_PIN))
-#define LEDG_INIT() do { LEDG_PORT.DIRSET = (1<<LEDG_PIN); LEDG_DEASSERT(); } while(0)
-#else
-#define LEDG_INIT() do { LEDG_PORT.OUTSET = (1<<LEDG_PIN); LEDG_PORT.DIRSET = (1<<LEDG_PIN); } while(0)
-#define LEDG_DEASSERT() (LEDG_PORT.OUTSET = (1<<LEDG_PIN))
-#define LEDG_ASSERT()   (LEDG_PORT.OUTCLR = (1<<LEDG_PIN))
+// NRF24L01                 physical pin   arduino pin#
+#if defined(__AVR_ATtiny814__) || defined(__AVR_ATtiny804__)
+#define CE_PIN		6	//		4				2
+#define CSN_PIN		7	//		5				3
+#define SCK_PIN		3	//		13				10
+#define MOSI_PIN	1	//		11				8
+#define MISO_PIN	2	//		12				9
+#define IRQ_PIN		5	// dummy so it can compile...		
+#define CE_PORT		PORTA
+#define CSN_PORT	PORTA
+#define SCK_PORT	PORTA
+#define MOSI_PORT	PORTA
+#define MISO_PORT	PORTA
+#elif defined(__AVR_ATtiny816__)
+#define CE_PIN		3	//		8				6
+#define CSN_PIN		4	//		7				5
+#define SCK_PIN		3	//		19				16
+#define MOSI_PIN	1	//		17				14
+#define MISO_PIN	2	//		18				15
+#define IRQ_PIN		5	//		3				1
+#define CE_PORT		PORTB
+#define CSN_PORT	PORTB
+#define SCK_PORT	PORTA
+#define MOSI_PORT	PORTA
+#define MISO_PORT	PORTA
+#define IRQ_PORT	PORTA
 #endif
 
-// PORTB PIN2 for USART
-#define UART_TX_INIT() do { TX_PORT.DIRSET = (1<<TX_PIN); TX_PORT.OUTSET = (1<<TX_PIN); } while(0)
+#define ASSERT_CE()		(CE_PORT.OUTSET = (1<<CE_PIN))
+#define DEASSERT_CE()	(CE_PORT.OUTCLR = (1<<CE_PIN))
+#define INIT_CE()		do { CE_PORT.DIRSET = (1<<CE_PIN); DEASSERT_CE(); } while(0)
+#define ASSERT_CSN()	(CSN_PORT.OUTCLR = (1<<CSN_PIN))
+#define DEASSERT_CSN()	(CSN_PORT.OUTSET = (1<<CSN_PIN))
+#define INIT_CSN()		do { CSN_PORT.DIRSET = (1<<CSN_PIN); DEASSERT_CSN(); } while(0)
+#define ASSERT_SCK()	(SCK_PORT.OUTSET = (1<<SCK_PIN))
+#define DEASSERT_SCK()	(SCK_PORT.OUTCLR = (1<<SCK_PIN))
+#define INIT_SCK()		do { SCK_PORT.DIRSET = (1<<SCK_PIN); DEASSERT_SCK(); } while(0)
+#define ASSERT_MOSI()	(SCK_PORT.OUTSET = (1<<MOSI))
+#define INIT_MOSI()		do { MOSI_PORT.DIRSET = (1<<MOSI_PIN); } while(0)
+#define DEASSERT_MOSI()	(SCK_PORT.OUTCLR = (1<<MOSI))
+#define INIT_MISO()		do { MISO_PORT.DIRCLR = (1<<MISO_PIN); } while(0)
+#define READ_MISO()		(MISO_PORT.IN & (1<<MISO_PIN)
 
-// PORTB PIN5
+#if defined(__AVR_ATtiny814__) || defined(__AVR_ATtiny804__)
+#define INIT_IRQ()
+#define READ_IRQ()		(IRQ_PORT.IN & (1<<IRQ_PIN))
+#elif defined(__AVR_ATtiny816__)
+#define INIT_IRQ()		do { IRQ_PORT.DIRCLR = (1<<IRQ_PIN); } while(0)
+#define READ_IRQ()		(IRQ_PORT.IN & (1<<IRQ_PIN))
+#endif
+
+// I2C                      physical pin   arduino pin#
+#if defined(__AVR_ATtiny814__) || defined(__AVR_ATtiny804__)
+#define SCL_PIN		0	//		9				7
+#define SDA_PIN		1	//		8				6
+#define SCL_PORT	PORTB
+#define SDA_PORT	PORTB
+#elif defined(__AVR_ATtiny816__)
+#define SCL_PIN		0	//		11				9
+#define SDA_PIN		1	//		10				8
+#define SCL_PORT	PORTB
+#define SDA_PORT	PORTB
+#endif
+
+#define INIT_SCL() (SCL_PORT.DIRCLR = (1<<SCL_PIN))
+#define INIT_SDA() (SDA_PORT.DIRCLR = (1<<SDA_PIN))
+
+// SWITCH                   physical pin   arduino pin#
+#if defined(__AVR_ATtiny814__) || defined(__AVR_ATtiny804__)
+#define SW_PIN		3	//		6				4
+#define SW_PORT		PORTB
+#define SW_PINCTRL	PIN3CTRL
+#elif defined(__AVR_ATtiny816__)
+#define SW_PIN		5	//		6				4
+#define SW_PORT		PORTB
+#define SW_PINCTRL	PIN5CTRL
+#endif
+
 #define SW_READ() ((SW_PORT.IN >> SW_PIN) & 1)
 #define SW_SAFE() do { SW_PORT.DIRSET = (1<<SW_PIN); SW_PORT.OUTCLR = (1<<SW_PIN); } while(0)
 #define SW_INIT() (SW_PORT.DIRCLR = (1<<SW_PIN))
-#define SW_INIT_PC() do { SW_PORT.DIRCLR = (1<<SW_PIN); SW_PORT.PIN5CTRL |= PORT_ISC_BOTHEDGES_gc; } while(0)
-#define SW_INTERRUPT (SW_PORT.INTFLAGS & (1<<SW_PIN))
-#define SW_CLEAR_INTERRUPT_FLAG (SW_PORT.INTFLAGS = (1<<SW_PIN))
+#define SW_INIT_PC() do { SW_PORT.DIRCLR = (1<<SW_PIN); SW_PORT.SW_PINCTRL |= PORT_ISC_BOTHEDGES_gc; } while(0)
+#define SW_INTERRUPT() (SW_PORT.INTFLAGS & (1<<SW_PIN))
+#define SW_CLEAR_INTERRUPT_FLAG() (SW_PORT.INTFLAGS = (1<<SW_PIN))
 
+// LED/TX share same pin   physical pin   arduino pin#
+#if defined(__AVR_ATtiny814__) || defined(__AVR_ATtiny804__)
+#define LEDG_PIN	2	//		7				5
+#define TX_PIN		2	//		7				5
+#define LEDG_PORT	PORTB
+#define TX_PORT		PORTB
+#elif defined(__AVR_ATtiny816__)
+#define LEDG_PIN	2	//		9				7
+#define TX_PIN	    2	//		9				7
+#define LEDG_PORT	PORTB
+#define TX_PORT		PORTB
+#endif
+
+#define LEDG_DEASSERT() (LEDG_PORT.OUTSET = (1<<LEDG_PIN))
+#define LEDG_ASSERT()   (LEDG_PORT.OUTCLR = (1<<LEDG_PIN))
+#define LEDG_INIT() do { LEDG_PORT.DIRSET = (1<<LEDG_PIN); LEDG_DEASSERT(); } while(0)
+#define UART_TX_INIT()	do { TX_PORT.DIRSET = (1<<TX_PIN); TX_PORT.OUTSET = (1<<TX_PIN); } while(0)
+
+// define macros to slow clock even more than fuse setting
+// 16MHz internal oscillator / 16 == 1MHz
+#define FAST_CLOCK() do { CCP = CCP_IOREG_gc; CLKCTRL.MCLKCTRLB = (3<<1) | 1; } while (0)
+
+// 16MHz internal oscillator / 64 == 250KHz
+#define SLOW_CLOCK() do { CCP = CCP_IOREG_gc; CLKCTRL.MCLKCTRLB = (5<<1) | 1; } while (0)
 
 #define PWB_REV       GPIOR1
 

@@ -18,7 +18,7 @@
 // I am using parts of nrf24.[ch] by <ihsan@ehribar.me>
 // (see nrf24.c for license)
 //
-// The lofi+nrf24 combo draws ~2 uA in the idle mode.
+// The lofi+nrf24 combo draws ~6 uA in the idle mode.
 // It can monitor one reed switch, Vcc and internal temperature.
 // It uses the internal RC oscillator so timing is not very accurate.
 // The switch can be configured to generate an interrupt on Pin Change
@@ -33,7 +33,7 @@
 // I am making my own board now that uses a TPL5111 to periodically
 // wake the ATtiny84. I do not power down the t84 but instead,
 // use a Pin Change function to monitor the TPL5111 DRVn pin.
-// So, I continuously draw about 2uA.
+// So, I continuously draw about 6uA.
 // I chose this method, so that my original code did not have
 // to change much. I can still use SRAM between sleeps.
 // If I powered down the t84 between DRVn assertions, I would
@@ -56,7 +56,7 @@
 //
 //---------------------------------------------------------
 
-#include <util/delay_basic.h>
+//#include <util/delay_basic.h>
 #include <util/delay.h>
 #include <avr/io.h>
 #include <avr/sleep.h>
@@ -103,8 +103,8 @@ uint8_t			rfMsgBufWr, rfMsgBufRd;
 
 //****************************************************************
 // pinChange_isr
-//   for PA0..PA7
-//   DRV -> PA7
+//   for PA0..PA7 (DRV)
+//   can't get 'RISING' to work, but 'BOTHEDGES' works
 //ISR(PCINT0_vect)
 ISR(PORTA_PORT_vect)
 {
@@ -123,9 +123,9 @@ ISR(PORTA_PORT_vect)
 //ISR(PCINT1_vect)
 ISR(PORTB_PORT_vect)
 {
-	if (SW_INTERRUPT) {
+	if (SW_INTERRUPT()) {
 		FLAGS |= SW_FLAG;
-		SW_CLEAR_INTERRUPT_FLAG;
+		SW_CLEAR_INTERRUPT_FLAG();
 	}
 }
 
@@ -172,28 +172,26 @@ int main(void)
 	// set voltage references to on when requested, otherwise they are off
 	VREF.CTRLB = 0;
 
-	// Set Divide by 16 for 16MHz RC oscillator 
-	// to get a 1MHz F_CPU
+	// Set Divide by 16 for 16MHz RC oscillator to get a 1MHz F_CPU
+	// The following registers are under CPP control:
+	//   MCLKCTRLA
+	//   MCLKCTRLB
+	//   MCLKLOCK
+	//   OSC20MCTRLA
+	//   OSC20MCALIBA
+	//   OSC20MCALIBB
+	//   XOSC32KCTRLA
+	//   OSC32KCTRLA
 	CCP = CCP_IOREG_gc;
-	CLKCTRL.MCLKCTRLA = 0;
-	_NOP();
-	_NOP();
-	_NOP();
-	_NOP();
-
+	CLKCTRL.MCLKCTRLA = 0; _NOP(); _NOP();
 	CCP = CCP_IOREG_gc;
-	CLKCTRL.MCLKCTRLB = (0x02<<1) | 1;
-	_NOP();
-	_NOP();
-	_NOP();
-	_NOP();
-	
+	CLKCTRL.OSC20MCTRLA = 0; _NOP(); _NOP(); //2; // let osc turn off when in sleep mode.
 	CCP = CCP_IOREG_gc;
-	CLKCTRL.OSC20MCTRLA = 0; // let osc turn off when in sleep mode.
+	CLKCTRL.MCLKCTRLB = (3<<1) | 1; _NOP(); _NOP();
 
 	// disable Pullups
 	// disable touch
-	// disable other pheripherals new for t816...
+	// disable other pheripherals new for t8xx...
 
 	// set unused pins to output low
 	init_unused_pins();
@@ -266,13 +264,13 @@ int main(void)
 
 	// calculate nbr of cycles to wait for nrf to receive ACK
 	// _delay_loop_1 takes 3clks/loop * 4us/clk * 4 loops (3*4*4)
+	// TODO fix this using _delay_us()...
 	spin_cnt = (config.setup_retr >> 4) & 0xF;
 	spin_cnt++;
 	spin_cnt *= 250;
 	spin_cnt /= (3 * 4 * 4);
 	spin_cnt += 2;
 
-#if 1
     // initialize uart if eeprom configured
 	if (config.en_txDbg) {
 		uart_init();
@@ -288,7 +286,6 @@ int main(void)
 		uart_disable();
 		config.en_txDbg = 0;
 	}
-#endif
 
 	// ensure USART0 is disabled
 	uart_disable();
@@ -322,10 +319,10 @@ int main(void)
 		// can only execute this code if TPL5111 DRV asserted
 		// check to see if it is time to xmit a pkt...
 		if (FLAGS & TPL_FLAG) {
-			tpl_done_pulse();
+			TPL_DONE_PULSE();
 			flags_update();
 			// build messages to xmit
-			msgs_build(0);
+			msgs_build(0); // potentially read the AHT10 - takes about ~45ms
 			FLAGS &= ~TPL_FLAG;
 		} else {
 			// build sw1 msg to xmit
@@ -343,15 +340,11 @@ int main(void)
 		// Power Down to Standby Mode can take 1.5, 3.0 or 4.5 ms depending on crystal
 		// better delay the maximum in case I get some nrf modules with crappy crystals
 		_delay_us(1500);
-			nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
 
 		do {
 			volatile int i;
 			int retry;
 			bool retransmit;
-
-			// clear IRQ causes
-//			nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
 
 			nrfFlushTx();
 
@@ -372,9 +365,7 @@ int main(void)
 					i = 60;
 					do {
 						_delay_us(20);
-					} while ((PORTA.IN & (1<<IRQ_PIN)) && i--);
-					ledStatus = nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
-//					ledStatus = nrfGetStatus();
+					} while (READ_IRQ() && i--);
 				} else {
 					i = spin_cnt;
 					do {
@@ -384,17 +375,15 @@ int main(void)
 				}
 
 				// if we fell out of the wait loop something is wrong - retransmit
-				if (i < 0)
+				ledStatus = nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
+				if (i < 0) {
 					ledStatus |= (1<<MAX_RT);
+				}
 
 				// we tried to xmit the maximum nbr of times to no avail - try again...
 				if (retry-- && (ledStatus & (1<<MAX_RT))) {
-					// clear IRQ causes
-//					nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
 					nrfRetransmit();
 					retransmit = true;
-//				} else {
-//					retransmit = false;
 				}
 			} while (retransmit);
 
@@ -402,9 +391,6 @@ int main(void)
 			rfMsgBufRd = (rfMsgBufRd + 1) & (RF_MSGBUF_SIZE - 1);
 
 		} while (rfMsgBufRd != rfMsgBufWr);
-
-		// clear IRQ causes
-//		nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 
 
 		nrfPowerDown();            
 
