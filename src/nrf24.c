@@ -14,7 +14,7 @@
 */
 #include <avr/io.h>
 #include <avr/cpufunc.h>
-#include <util/delay_basic.h>
+#include <util/delay.h>
 #include "nrf24.h"
 
 #define EN_SPI_HW	1
@@ -239,7 +239,7 @@ void nrfFillTxFifo(config_t *config, uint8_t *buf, uint8_t buf_length)
 void nrfPulseCE(void)
 {
 	ASSERT_CE();
-	_delay_loop_1(10);
+	_delay_us(15);
 	DEASSERT_CE();
 }
 
