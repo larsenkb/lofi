@@ -1,5 +1,5 @@
 MCU = attiny816
-ARVDUDE_MCU = t816
+ARVDUDE_MCU = $(MCU)
 
 
 # Processor frequency.
@@ -8,7 +8,7 @@ ARVDUDE_MCU = t816
 #     calculate timings. Do NOT tack on a 'UL' at the end, this will be done
 #     automatically to create a 32-bit value in your source code.
 #     Typical values are:
-F_CPU = 2000000
+F_CPU = 1000000
 
 
 # Output format. (can be srec, ihex, binary)
