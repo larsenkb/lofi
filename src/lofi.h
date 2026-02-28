@@ -68,7 +68,7 @@
 #define INIT_CE()		do { CE_PORT.DIRSET = (1<<CE_PIN); DEASSERT_CE(); } while(0)
 #define ASSERT_CSN()	(CSN_PORT.OUTCLR = (1<<CSN_PIN))
 #define DEASSERT_CSN()	(CSN_PORT.OUTSET = (1<<CSN_PIN))
-#define INIT_CSN()		do { CSN_PORT.DIRSET = (1<<CSN_PIN); DEASSERT_CSN(); } while(0)
+#define INIT_CSN()		do { DEASSERT_CSN(); CSN_PORT.DIRSET = (1<<CSN_PIN); } while(0)
 #define ASSERT_SCK()	(SCK_PORT.OUTSET = (1<<SCK_PIN))
 #define DEASSERT_SCK()	(SCK_PORT.OUTCLR = (1<<SCK_PIN))
 #define INIT_SCK()		do { SCK_PORT.DIRSET = (1<<SCK_PIN); DEASSERT_SCK(); } while(0)
