@@ -56,7 +56,6 @@
 //
 //---------------------------------------------------------
 
-//#include <util/delay_basic.h>
 #include <util/delay.h>
 #include <avr/io.h>
 #include <avr/sleep.h>
@@ -361,18 +360,18 @@ int main(void)
 
 				// spin waiting for xmit to complete with good or max retries set
 				// TBD calculate a proper wait time/count...
-				if (1) {
-					i = 60;
-					do {
-						_delay_us(20);
-					} while (READ_IRQ() && i--);
-				} else {
-					i = spin_cnt;
-					do {
-						_delay_us(320);
-						ledStatus = nrfGetStatus();
-					} while (((ledStatus & ((1<<TX_DS) | (1<<MAX_RT))) == 0) && i--);
-				}
+#if defined(__AVR_ATtiny816__)
+				i = 60;
+				do {
+					_delay_us(20);
+				} while (READ_IRQ() && i--);
+#else
+				i = spin_cnt;
+				do {
+					_delay_us(320);
+					ledStatus = nrfGetStatus();
+				} while (((ledStatus & ((1<<TX_DS) | (1<<MAX_RT))) == 0) && i--);
+#endif
 
 				// if we fell out of the wait loop something is wrong - retransmit
 				ledStatus = nrfWriteReg(STATUS, ((1<<TX_DS) | (1<<MAX_RT))); 

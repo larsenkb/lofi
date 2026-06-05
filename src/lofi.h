@@ -80,7 +80,7 @@
 
 #if defined(__AVR_ATtiny814__) || defined(__AVR_ATtiny804__)
 #define INIT_IRQ()
-#define READ_IRQ()		(IRQ_PORT.IN & (1<<IRQ_PIN))
+#define READ_IRQ()
 #elif defined(__AVR_ATtiny816__)
 #define INIT_IRQ()		do { IRQ_PORT.DIRCLR = (1<<IRQ_PIN); } while(0)
 #define READ_IRQ()		(IRQ_PORT.IN & (1<<IRQ_PIN))

@@ -1,6 +1,8 @@
+#MCU = attiny814
 MCU = attiny816
 ARVDUDE_MCU = $(MCU)
 
+# USE predefined MACRO: __AVR_DEVICE_NAME__ to find what avr is being compiled for...
 
 # Processor frequency.
 #     This will define a symbol, F_CPU, in all source code files equal to the 
