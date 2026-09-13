@@ -218,8 +218,10 @@ LDFLAGS += $(PRINTF_LIB) $(SCANF_LIB) $(MATH_LIB)
 
 
 #---------------- Programming Options (avrdude) ----------------
-DUDEPATH = /home/kent/.arduino15/packages/arduino/tools/avrdude/6.3.0-arduino17/bin
-DUDECONFPATH = /home/kent/.arduino15/packages/arduino/tools/avrdude/6.3.0-arduino17/etc
+DUDEPATH = /home/kent/.arduino15/packages/arduino/tools/avrdude/6.3.0-arduino18/bin
+DUDECONFPATH = /home/kent/.arduino15/packages/arduino/tools/avrdude/6.3.0-arduino18/etc
+##DUDEPATH = /home/kent/.arduino15/packages/arduino/tools/avrdude/8.0.0-arduino1/bin
+##DUDECONFPATH = /home/kent/.arduino15/packages/arduino/tools/avrdude/8.0.0-arduino1/etc
 
 # Programming hardware
 # Type: avrdude -c ?
